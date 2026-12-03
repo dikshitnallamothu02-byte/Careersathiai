@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
@@ -79,6 +79,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   } = useWorkspace();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileToggleBtnRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const firstFocusable = mobileDrawerRef.current?.querySelector<HTMLElement>('button, [href]');
+    firstFocusable?.focus();
+
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMobileMenuOpen(false);
+        mobileToggleBtnRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [mobileMenuOpen]);
 
   const handleNav = (id: AppRoute) => {
     setRoute(id);
@@ -90,6 +108,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-[#060B18] text-slate-100 flex flex-col lg:flex-row">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+
       <GoogleAuthModal />
 
       {/* Desktop Sidebar */}
@@ -128,6 +150,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
+                aria-pressed={workspace.journeyType === 'demo_class10'}
                 onClick={() => switchJourney('demo_class10', route)}
                 className={`px-2 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap truncate ${
                   workspace.journeyType === 'demo_class10'
@@ -139,6 +162,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
               <button
                 type="button"
+                aria-pressed={workspace.journeyType === 'demo_cse'}
                 onClick={() => switchJourney('demo_cse', route)}
                 className={`px-2 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap truncate ${
                   workspace.journeyType === 'demo_cse'
@@ -161,6 +185,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => handleNav(item.id)}
                 className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
                   active
@@ -170,6 +195,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <Icon
                   className={`w-4 h-4 shrink-0 ${active ? 'text-cyan-400' : 'text-slate-400'}`}
+                  aria-hidden="true"
                 />
                 <span className="truncate">{item.label}</span>
               </button>
@@ -184,7 +210,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={startFreshOnboarding}
             className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-200 bg-[#0D1528] hover:bg-slate-800 border border-slate-700/80 rounded-lg transition-colors whitespace-nowrap"
           >
-            <GraduationCap className="w-4 h-4 text-violet-400 shrink-0" />
+            <GraduationCap className="w-4 h-4 text-violet-400 shrink-0" aria-hidden="true" />
             <span>New Assessment</span>
           </button>
 
@@ -195,10 +221,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="w-full flex items-center justify-between px-3 py-2 text-xs text-emerald-300 hover:text-white bg-emerald-950/30 hover:bg-slate-800 border border-emerald-500/30 rounded-lg transition-colors"
             >
               <span className="flex items-center gap-1.5 truncate">
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">{user.displayName || user.email}</span>
               </span>
-              <LogOut className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+              <LogOut className="w-3.5 h-3.5 shrink-0 text-slate-400" aria-hidden="true" />
             </button>
           ) : (
             <button
@@ -206,7 +232,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={() => setShowAuthModal(true)}
               className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors whitespace-nowrap"
             >
-              <LogIn className="w-3.5 h-3.5 shrink-0" />
+              <LogIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Google Sign-In</span>
             </button>
           )}
@@ -242,8 +268,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           )}
           <button
+            ref={mobileToggleBtnRef}
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-nav-drawer"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             className="p-2 text-slate-300 hover:text-white bg-[#0D1528] border border-slate-800 rounded-md"
           >
@@ -254,8 +283,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Slide Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-40 bg-[#060B18]/95 pt-16 px-4 pb-6 overflow-y-auto">
-          <div className="space-y-1.5">
+        <div
+          id="mobile-nav-drawer"
+          ref={mobileDrawerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation menu"
+          className="lg:hidden fixed inset-0 z-40 bg-[#060B18]/95 pt-16 px-4 pb-6 overflow-y-auto"
+        >
+          <nav className="space-y-1.5" aria-label="Mobile modules">
+            <div className="flex items-center justify-between pb-2">
+              <span className="text-xs font-semibold text-slate-400">Navigation Menu</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  mobileToggleBtnRef.current?.focus();
+                }}
+                aria-label="Close mobile menu"
+                className="px-2.5 py-1 text-xs text-slate-300 hover:text-white bg-[#0D1528] border border-slate-700 rounded-md"
+              >
+                Close
+              </button>
+            </div>
             <div className="grid grid-cols-2 gap-2 pb-3 border-b border-slate-800">
               <button
                 type="button"
@@ -286,6 +336,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => handleNav(item.id)}
                   className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-medium rounded-lg ${
                     active
@@ -293,7 +344,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       : 'text-slate-200 hover:bg-slate-800/60'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{item.label}</span>
                 </button>
               );
@@ -334,30 +385,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
               )}
             </div>
-          </div>
+          </nav>
         </div>
       )}
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Desktop Workspace Top Bar */}
-        <header className="hidden lg:flex items-center justify-between gap-8 px-8 py-4 border-b border-slate-800/80 bg-[#070D1D]/90 sticky top-0 z-20 backdrop-blur">
-          <div className="flex items-center gap-2 text-sm min-w-0">
-            <span className="text-slate-400 whitespace-nowrap">CareerSaathi OS</span>
-            <span className="text-slate-600" aria-hidden="true">
+        {/* Responsive Workspace Top Bar (Single accessible h1 across viewports) */}
+        <div className="flex items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 py-3.5 lg:py-4 border-b border-slate-800/80 bg-[#070D1D]/90 lg:sticky lg:top-0 z-20 backdrop-blur">
+          <div className="flex items-center gap-2 text-xs sm:text-sm min-w-0">
+            <span className="text-slate-400 whitespace-nowrap hidden sm:inline">CareerSaathi OS</span>
+            <span className="text-slate-500 hidden sm:inline" aria-hidden="true">
               /
             </span>
             <h1 className="font-semibold text-slate-100 truncate">{ROUTE_TITLES[route]}</h1>
           </div>
 
-          <div className="flex items-center gap-4 shrink-0">
+          <div className="hidden lg:flex items-center gap-4 shrink-0">
             {user ? (
               <button
                 type="button"
                 onClick={() => setRoute('settings')}
                 className="inline-flex items-center gap-1.5 text-xs text-emerald-300 hover:text-emerald-200 whitespace-nowrap"
               >
-                <ShieldCheck className="w-3.5 h-3.5" />
+                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>
                   Google Account Verified ·{' '}
                   {syncStatus === 'saving' ? 'Syncing' : 'Firestore Protected'}
@@ -369,7 +420,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => setShowAuthModal(true)}
                 className="inline-flex items-center gap-1.5 text-xs text-cyan-300 hover:text-cyan-200 whitespace-nowrap"
               >
-                <Lock className="w-3.5 h-3.5" />
+                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Demo Mode · Sign in with Google to protect data</span>
               </button>
             )}
@@ -382,13 +433,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               AI Career Agent
             </button>
           </div>
-        </header>
+        </div>
 
         {/* Global AI Error Alert */}
         {aiError && (
-          <div className="mx-4 lg:mx-8 mt-4 p-3.5 bg-amber-950/40 border border-amber-500/40 rounded-lg flex items-start justify-between gap-3 text-sm text-amber-200">
+          <div
+            role="alert"
+            aria-live="polite"
+            className="mx-4 lg:mx-8 mt-4 p-3.5 bg-amber-950/40 border border-amber-500/40 rounded-lg flex items-start justify-between gap-3 text-sm text-amber-200"
+          >
             <div className="flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" />
+              <AlertCircle className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" aria-hidden="true" />
               <p>{aiError}</p>
             </div>
             <button
@@ -401,10 +456,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto focus:outline-none"
+        >
           {isLockedPersonalWorkspace ? (
             <div className="max-w-lg mx-auto my-12 bg-[#0D1528] border border-slate-800 rounded-xl p-6 space-y-4 text-center">
-              <Lock className="w-8 h-8 text-cyan-400 mx-auto" />
+              <Lock className="w-8 h-8 text-cyan-400 mx-auto" aria-hidden="true" />
               <h2 className="text-xl font-bold text-white">
                 Google Account Sign-In Required
               </h2>
@@ -418,7 +477,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onClick={signInWithGoogle}
                   className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg"
                 >
-                  <LogIn className="w-4 h-4" />
+                  <LogIn className="w-4 h-4" aria-hidden="true" />
                   <span>Sign In with Google</span>
                 </button>
                 <button

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   ArrowRight,
   Bot,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { SAMPLE_OPPORTUNITIES } from '../data/demoJourneys';
+import { computeReadinessMetrics, MODULE_TO_ROUTE } from '../lib/careerUtils';
 
 export function DashboardPage() {
   const {
@@ -24,39 +25,31 @@ export function DashboardPage() {
     aiLoading,
   } = useWorkspace();
 
-  const completedMilestones = workspace.roadmap.filter((m) => m.status === 'completed').length;
-  const roadmapPct = workspace.roadmap.length
-    ? Math.round((completedMilestones / workspace.roadmap.length) * 100)
-    : 0;
-
-  const activeProjects = workspace.projects.filter((p) => p.status === 'in_progress').length;
-  const completedProjects = workspace.projects.filter((p) => p.status === 'completed').length;
-
-  const totalSteps = workspace.projects.reduce((acc, p) => acc + p.steps.length, 0);
-  const doneSteps = workspace.projects.reduce(
-    (acc, p) => acc + p.steps.filter((s) => s.done).length,
-    0
-  );
-  const projectPct = totalSteps ? Math.round((doneSteps / totalSteps) * 100) : 0;
+  const {
+    completedMilestones,
+    roadmapPct,
+    activeProjects,
+    completedProjects,
+    projectPct,
+  } = useMemo(() => computeReadinessMetrics(workspace), [workspace]);
 
   const nextAction = workspace.agentPlan.nextBestAction;
-  const moduleToRoute = {
-    Roadmap: 'roadmap',
-    Learning: 'learning',
-    Projects: 'projects',
-    Opportunities: 'opportunities',
-  } as const;
 
-  const upcomingMilestones = workspace.roadmap
-    .filter((m) => m.status !== 'completed')
-    .slice(0, 3);
+  const upcomingMilestones = useMemo(
+    () => workspace.roadmap.filter((m) => m.status !== 'completed').slice(0, 3),
+    [workspace.roadmap]
+  );
 
-  const savedOpps = workspace.trackedOpportunities
-    .map((tracked) => ({
-      tracked,
-      item: SAMPLE_OPPORTUNITIES.find((o) => o.id === tracked.opportunityId),
-    }))
-    .filter((entry) => entry.item);
+  const savedOpps = useMemo(
+    () =>
+      workspace.trackedOpportunities
+        .map((tracked) => ({
+          tracked,
+          item: SAMPLE_OPPORTUNITIES.find((o) => o.id === tracked.opportunityId),
+        }))
+        .filter((entry) => entry.item),
+    [workspace.trackedOpportunities]
+  );
 
   return (
     <div className="space-y-6">
@@ -161,13 +154,15 @@ export function DashboardPage() {
               <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
                 <button
                   type="button"
-                  onClick={() => setRoute(moduleToRoute[task.module])}
+                  onClick={() => setRoute(MODULE_TO_ROUTE[task.module])}
                   className="text-xs font-medium text-cyan-400 hover:text-cyan-300"
                 >
                   Open {task.module}
                 </button>
                 <button
                   type="button"
+                  aria-pressed={task.completed}
+                  aria-label={`Mark today action "${task.title}" as ${task.completed ? 'incomplete' : 'complete'}`}
                   onClick={() => toggleTodayAction(task.id)}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border ${
                     task.completed
@@ -175,7 +170,7 @@ export function DashboardPage() {
                       : 'bg-[#0D1528] border-slate-700 text-slate-200 hover:border-blue-500'
                   }`}
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{task.completed ? 'Done' : 'Complete'}</span>
                 </button>
               </div>
@@ -246,7 +241,7 @@ export function DashboardPage() {
         </div>
         <button
           type="button"
-          onClick={() => setRoute(moduleToRoute[nextAction.module])}
+          onClick={() => setRoute(MODULE_TO_ROUTE[nextAction.module])}
           className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors whitespace-nowrap shrink-0 self-start md:self-center"
         >
           <span>Go to {nextAction.module}</span>
@@ -284,7 +279,14 @@ export function DashboardPage() {
                       {gap.currentLevel}% / {gap.targetLevel}%
                     </span>
                   </div>
-                  <div className="relative h-2.5 bg-[#070D1D] rounded-full overflow-hidden border border-slate-800/80">
+                  <div
+                    role="progressbar"
+                    aria-label={`${gap.skill} readiness`}
+                    aria-valuenow={gap.currentLevel}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    className="relative h-2.5 bg-[#070D1D] rounded-full overflow-hidden border border-slate-800/80"
+                  >
                     <div
                       className="absolute top-0 left-0 h-full bg-slate-700/60 rounded-full"
                       style={{ width: `${gap.targetLevel}%` }}
@@ -324,6 +326,8 @@ export function DashboardPage() {
                 <div key={item.id} className="py-3 flex items-start gap-3">
                   <button
                     type="button"
+                    role="checkbox"
+                    aria-checked={item.completed}
                     onClick={() => toggleAgentAction(item.id)}
                     aria-label={`Toggle ${item.action}`}
                     className={`mt-0.5 w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-colors ${
@@ -332,7 +336,7 @@ export function DashboardPage() {
                         : 'bg-[#070D1D] border-slate-600 hover:border-blue-400'
                     }`}
                   >
-                    {item.completed && <CheckCircle2 className="w-3.5 h-3.5" />}
+                    {item.completed && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />}
                   </button>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 text-xs text-slate-400">
@@ -342,7 +346,7 @@ export function DashboardPage() {
                     </div>
                     <p
                       className={`text-sm mt-0.5 ${
-                        item.completed ? 'line-through text-slate-500' : 'text-slate-100'
+                        item.completed ? 'line-through text-slate-400' : 'text-slate-100'
                       }`}
                     >
                       {item.action}

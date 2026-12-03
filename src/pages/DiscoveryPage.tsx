@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -32,17 +32,28 @@ export function DiscoveryPage() {
   const [filter, setFilter] = useState<'all' | 'emerging' | string>('all');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
-  const recommendations = workspace.careerRecommendations.map((r, idx) =>
-    normalizeCareerRecommendation(r, idx, r.isFallback)
+  const recommendations = useMemo(
+    () =>
+      workspace.careerRecommendations.map((r, idx) =>
+        normalizeCareerRecommendation(r, idx, r.isFallback)
+      ),
+    [workspace.careerRecommendations]
   );
 
-  const filtered = recommendations.filter((rec) => {
-    if (filter === 'all') return true;
-    if (filter === 'emerging') return rec.isEmerging;
-    return rec.category === filter;
-  });
+  const filtered = useMemo(
+    () =>
+      recommendations.filter((rec) => {
+        if (filter === 'all') return true;
+        if (filter === 'emerging') return rec.isEmerging;
+        return rec.category === filter;
+      }),
+    [recommendations, filter]
+  );
 
-  const categories = Array.from(new Set(recommendations.map((r) => r.category)));
+  const categories = useMemo(
+    () => Array.from(new Set(recommendations.map((r) => r.category))),
+    [recommendations]
+  );
   const isGenerating = aiLoading === 'discovery';
   const hasFallbackItems =
     recommendationMeta.source === 'fallback' || recommendations.some((r) => r.isFallback);
@@ -139,9 +150,13 @@ export function DiscoveryPage() {
 
       {/* Success / Fallback Notification */}
       {!isGenerating && recommendationMeta.source === 'gemini' && recommendationMeta.message && (
-        <div className="p-4 bg-emerald-950/30 border border-emerald-500/40 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-emerald-200">
+        <div
+          role="status"
+          aria-live="polite"
+          className="p-4 bg-emerald-950/30 border border-emerald-500/40 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-emerald-200"
+        >
           <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" aria-hidden="true" />
             <div>
               <p className="font-medium text-emerald-100">{recommendationMeta.message}</p>
               <p className="text-xs text-emerald-300/80">
@@ -153,10 +168,14 @@ export function DiscoveryPage() {
         </div>
       )}
 
-      {!isGenerating && hasFallbackItems && (
-        <div className="p-4 bg-amber-950/30 border border-amber-500/40 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-amber-200">
+      {!isGenerating && recommendationMeta.source !== 'gemini' && hasFallbackItems && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="p-4 bg-amber-950/30 border border-amber-500/40 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-amber-200"
+        >
           <div className="flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" aria-hidden="true" />
             <div>
               <p className="font-semibold text-amber-100">
                 Fallback Recommendations Active (Local Career Engine)
@@ -172,16 +191,22 @@ export function DiscoveryPage() {
             onClick={() => void runAiDiscovery()}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-amber-100 bg-amber-600/30 hover:bg-amber-600/50 border border-amber-500/50 rounded-lg whitespace-nowrap shrink-0"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Retry Gemini AI</span>
           </button>
         </div>
       )}
 
       {/* Filter Controls */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#0D1528] border border-slate-800/80 rounded-lg w-fit">
+      <div
+        role="tablist"
+        aria-label="Filter career pathways"
+        className="flex flex-wrap items-center gap-1.5 p-1 bg-[#0D1528] border border-slate-800/80 rounded-lg w-fit"
+      >
         <button
           type="button"
+          role="tab"
+          aria-selected={filter === 'all'}
           onClick={() => setFilter('all')}
           className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
             filter === 'all' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
@@ -191,6 +216,8 @@ export function DiscoveryPage() {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={filter === 'emerging'}
           onClick={() => setFilter('emerging')}
           className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
             filter === 'emerging' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
@@ -202,6 +229,8 @@ export function DiscoveryPage() {
           <button
             key={cat}
             type="button"
+            role="tab"
+            aria-selected={filter === cat}
             onClick={() => setFilter(cat)}
             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               filter === cat ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
@@ -280,7 +309,14 @@ export function DiscoveryPage() {
 
                     {/* Match Score Meter */}
                     <div className="flex items-center gap-3 pt-1 max-w-sm">
-                      <div className="flex-1 h-1.5 bg-[#070D1D] rounded-full overflow-hidden border border-slate-800">
+                      <div
+                        role="progressbar"
+                        aria-label={`Match score for ${rec.title}`}
+                        aria-valuenow={rec.confidenceScore}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        className="flex-1 h-1.5 bg-[#070D1D] rounded-full overflow-hidden border border-slate-800"
+                      >
                         <div
                           className="h-full bg-gradient-to-r from-blue-500 to-cyan-400"
                           style={{ width: `${rec.confidenceScore}%` }}
@@ -378,17 +414,18 @@ export function DiscoveryPage() {
                 <div className="pt-2 border-t border-slate-800/80">
                   <button
                     type="button"
+                    aria-expanded={isExpanded}
                     onClick={() => toggleExpand(rec.id)}
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-cyan-300 hover:text-cyan-200"
                   >
                     {isExpanded ? (
                       <>
-                        <ChevronUp className="w-4 h-4" />
+                        <ChevronUp className="w-4 h-4" aria-hidden="true" />
                         <span>Hide Beginner Roadmap, Projects & Pathway Table</span>
                       </>
                     ) : (
                       <>
-                        <ChevronDown className="w-4 h-4" />
+                        <ChevronDown className="w-4 h-4" aria-hidden="true" />
                         <span>Show Beginner Roadmap, Recommended Projects & Degree Comparison</span>
                       </>
                     )}
@@ -447,11 +484,11 @@ export function DiscoveryPage() {
                             <table className="w-full text-left text-xs border-collapse">
                               <thead>
                                 <tr className="border-b border-slate-800 text-slate-400">
-                                  <th className="py-2 pr-4 font-medium">Pathway Option</th>
-                                  <th className="py-2 pr-4 font-medium">Timeline</th>
-                                  <th className="py-2 pr-4 font-medium">Entry Exams / Route</th>
-                                  <th className="py-2 pr-4 font-medium">Advantages</th>
-                                  <th className="py-2 font-medium">Trade-offs</th>
+                                  <th scope="col" className="py-2 pr-4 font-medium">Pathway Option</th>
+                                  <th scope="col" className="py-2 pr-4 font-medium">Timeline</th>
+                                  <th scope="col" className="py-2 pr-4 font-medium">Entry Exams / Route</th>
+                                  <th scope="col" className="py-2 pr-4 font-medium">Advantages</th>
+                                  <th scope="col" className="py-2 font-medium">Trade-offs</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-800/70 text-slate-200">

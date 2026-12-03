@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Circle, Clock, Loader2, Map, RefreshCw } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { RoadmapMilestone } from '../types/career';
@@ -14,15 +14,21 @@ export function RoadmapPage() {
   const { workspace, regenerateRoadmap, toggleMilestoneStatus, aiLoading } = useWorkspace();
   const [phaseFilter, setPhaseFilter] = useState<'All' | RoadmapMilestone['phase']>('All');
 
-  const completed = workspace.roadmap.filter((m) => m.status === 'completed').length;
+  const completed = useMemo(
+    () => workspace.roadmap.filter((m) => m.status === 'completed').length,
+    [workspace.roadmap]
+  );
   const pct = workspace.roadmap.length
     ? Math.round((completed / workspace.roadmap.length) * 100)
     : 0;
 
-  const visible =
-    phaseFilter === 'All'
-      ? workspace.roadmap
-      : workspace.roadmap.filter((m) => m.phase === phaseFilter);
+  const visible = useMemo(
+    () =>
+      phaseFilter === 'All'
+        ? workspace.roadmap
+        : workspace.roadmap.filter((m) => m.phase === phaseFilter),
+    [workspace.roadmap, phaseFilter]
+  );
 
   return (
     <div className="space-y-6">
@@ -34,7 +40,14 @@ export function RoadmapPage() {
             <span className="font-mono tabular-nums">{pct}% completed</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-white">{workspace.targetGoal}</h2>
-          <div className="w-full max-w-md h-2 bg-[#070D1D] rounded-full overflow-hidden border border-slate-800">
+          <div
+            role="progressbar"
+            aria-label="Roadmap milestone completion"
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="w-full max-w-md h-2 bg-[#070D1D] rounded-full overflow-hidden border border-slate-800"
+          >
             <div
               className="h-full bg-gradient-to-r from-blue-500 to-cyan-400 transition-all duration-300"
               style={{ width: `${pct}%` }}
@@ -49,20 +62,26 @@ export function RoadmapPage() {
           className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
         >
           {aiLoading === 'roadmap' ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
+            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
           ) : (
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
           )}
           <span>Regenerate Roadmap with AI</span>
         </button>
       </section>
 
       {/* Phase Filter */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#0D1528] border border-slate-800/80 rounded-lg w-fit">
+      <div
+        role="tablist"
+        aria-label="Filter roadmap by phase"
+        className="flex flex-wrap items-center gap-1.5 p-1 bg-[#0D1528] border border-slate-800/80 rounded-lg w-fit"
+      >
         {PHASES.map((phase) => (
           <button
             key={phase}
             type="button"
+            role="tab"
+            aria-selected={phaseFilter === phase}
             onClick={() => setPhaseFilter(phase)}
             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               phaseFilter === phase ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
@@ -134,6 +153,7 @@ export function RoadmapPage() {
 
                 <button
                   type="button"
+                  aria-label={`${milestone.title} status: ${statusLabel}. Click to advance status`}
                   onClick={() => toggleMilestoneStatus(milestone.id)}
                   className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 self-start ${
                     milestone.status === 'completed'
@@ -144,11 +164,11 @@ export function RoadmapPage() {
                   }`}
                 >
                   {milestone.status === 'completed' ? (
-                    <CheckCircle2 className="w-4 h-4" />
+                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                   ) : milestone.status === 'in_progress' ? (
-                    <Clock className="w-4 h-4" />
+                    <Clock className="w-4 h-4" aria-hidden="true" />
                   ) : (
-                    <Circle className="w-4 h-4" />
+                    <Circle className="w-4 h-4" aria-hidden="true" />
                   )}
                   <span>{statusLabel}</span>
                 </button>

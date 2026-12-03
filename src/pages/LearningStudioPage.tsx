@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Code2,
@@ -7,6 +7,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { sanitizeExternalUrl } from '../lib/careerUtils';
 
 export function LearningStudioPage() {
   const {
@@ -27,6 +28,13 @@ export function LearningStudioPage() {
   const [showSolution, setShowSolution] = useState(false);
 
   const studio = workspace.learningStudio;
+
+  useEffect(() => {
+    setSelectedAnswers({});
+    setQuizChecked(false);
+    setShowHint(false);
+    setShowSolution(false);
+  }, [workspace.profileId, studio.quiz.topic, studio.codingChallenge.title]);
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,10 +63,11 @@ export function LearningStudioPage() {
         <form onSubmit={handleGenerate} className="flex flex-col sm:flex-row gap-3 pt-2">
           <input
             type="text"
+            aria-label="Focus topic for custom learning plan"
             value={focusTopic}
             onChange={(e) => setFocusTopic(e.target.value)}
             placeholder="Focus topic (e.g., Python Security Scripting, OWASP Top 10, React State)..."
-            className="flex-1 px-3.5 py-2.5 bg-[#070D1D] border border-slate-700 rounded-lg text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+            className="flex-1 px-3.5 py-2.5 bg-[#070D1D] border border-slate-700 rounded-lg text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
           />
           <button
             type="submit"
@@ -66,9 +75,9 @@ export function LearningStudioPage() {
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             {aiLoading === 'learning' ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
             ) : (
-              <RefreshCw className="w-4 h-4" />
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
             )}
             <span>Generate Learning Plan</span>
           </button>
@@ -76,9 +85,15 @@ export function LearningStudioPage() {
       </section>
 
       {/* Studio Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#0D1528] border border-slate-800/80 rounded-lg w-fit">
+      <div
+        role="tablist"
+        aria-label="Learning Studio sections"
+        className="flex flex-wrap items-center gap-1.5 p-1 bg-[#0D1528] border border-slate-800/80 rounded-lg w-fit"
+      >
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'gaps'}
           onClick={() => setTab('gaps')}
           className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
             tab === 'gaps' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
@@ -88,6 +103,8 @@ export function LearningStudioPage() {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'schedule'}
           onClick={() => setTab('schedule')}
           className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
             tab === 'schedule' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
@@ -97,6 +114,8 @@ export function LearningStudioPage() {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'challenge'}
           onClick={() => setTab('challenge')}
           className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
             tab === 'challenge' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
@@ -106,6 +125,8 @@ export function LearningStudioPage() {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'quiz'}
           onClick={() => setTab('quiz')}
           className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
             tab === 'quiz' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
@@ -158,7 +179,14 @@ export function LearningStudioPage() {
                         {gap.priority} · {gap.levelBand}
                       </span>
                     </div>
-                    <div className="h-2 bg-[#070D1D] rounded-full overflow-hidden border border-slate-800">
+                    <div
+                      role="progressbar"
+                      aria-label={`Current readiness for ${gap.skill}`}
+                      aria-valuenow={gap.currentLevel}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      className="h-2 bg-[#070D1D] rounded-full overflow-hidden border border-slate-800"
+                    >
                       <div
                         className="h-full bg-gradient-to-r from-blue-500 to-cyan-400"
                         style={{ width: `${gap.currentLevel}%` }}
@@ -179,34 +207,43 @@ export function LearningStudioPage() {
             <div className="lg:col-span-6 bg-[#0D1528] border border-slate-800/80 rounded-xl p-6 space-y-4">
               <h3 className="text-base font-semibold text-white">Recommended Courses & Resources</h3>
               <div className="divide-y divide-slate-800/80">
-                {studio.resources.map((res) => (
-                  <div
-                    key={res.id}
-                    className="py-3.5 first:pt-0 last:pb-0 flex items-start justify-between gap-4"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                        <span className="text-cyan-300">{res.provider}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{res.type}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-emerald-400">{res.cost}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{res.duration}</span>
-                      </div>
-                      <h4 className="text-sm font-semibold text-white">{res.title}</h4>
-                    </div>
-                    <a
-                      href={res.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-200 bg-[#070D1D] hover:bg-slate-800 border border-slate-700 rounded-md whitespace-nowrap shrink-0"
+                {studio.resources.map((res) => {
+                  const safeUrl = sanitizeExternalUrl(res.url);
+                  return (
+                    <div
+                      key={res.id}
+                      className="py-3.5 first:pt-0 last:pb-0 flex items-start justify-between gap-4"
                     >
-                      <span>Open</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-                ))}
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                          <span className="text-cyan-300">{res.provider}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{res.type}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-emerald-400">{res.cost}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{res.duration}</span>
+                        </div>
+                        <h4 className="text-sm font-semibold text-white">{res.title}</h4>
+                      </div>
+                      {safeUrl ? (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-200 bg-[#070D1D] hover:bg-slate-800 border border-slate-700 rounded-md whitespace-nowrap shrink-0"
+                        >
+                          <span>Open</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      ) : (
+                        <span className="text-xs text-slate-400 whitespace-nowrap shrink-0">
+                          Unavailable link
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -222,6 +259,8 @@ export function LearningStudioPage() {
                 <div key={item.day} className="py-3 flex items-center justify-between gap-3">
                   <button
                     type="button"
+                    role="checkbox"
+                    aria-checked={item.completed}
                     onClick={() => toggleScheduleDay(item.day)}
                     className="flex items-start gap-3 text-left flex-1"
                   >
@@ -232,13 +271,13 @@ export function LearningStudioPage() {
                           : 'bg-[#070D1D] border-slate-600'
                       }`}
                     >
-                      {item.completed && <CheckCircle2 className="w-3.5 h-3.5" />}
+                      {item.completed && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />}
                     </span>
                     <div>
                       <div className="text-xs font-semibold text-cyan-300">{item.day}</div>
                       <div
                         className={`text-sm ${
-                          item.completed ? 'line-through text-slate-500' : 'text-slate-100'
+                          item.completed ? 'line-through text-slate-400' : 'text-slate-100'
                         }`}
                       >
                         {item.focus}
@@ -260,6 +299,8 @@ export function LearningStudioPage() {
                 <div key={task.id} className="py-3 flex items-center justify-between gap-3">
                   <button
                     type="button"
+                    role="checkbox"
+                    aria-checked={task.completed}
                     onClick={() => toggleDailyTask(task.id)}
                     className="flex items-start gap-3 text-left flex-1"
                   >
@@ -270,13 +311,13 @@ export function LearningStudioPage() {
                           : 'bg-[#070D1D] border-slate-600'
                       }`}
                     >
-                      {task.completed && <CheckCircle2 className="w-3.5 h-3.5" />}
+                      {task.completed && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />}
                     </span>
                     <div>
                       <div className="text-xs text-slate-400">{task.category}</div>
                       <div
                         className={`text-sm ${
-                          task.completed ? 'line-through text-slate-500' : 'text-slate-100'
+                          task.completed ? 'line-through text-slate-400' : 'text-slate-100'
                         }`}
                       >
                         {task.title}
@@ -357,8 +398,21 @@ export function LearningStudioPage() {
       {tab === 'quiz' && (
         <div className="grid lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 bg-[#0D1528] border border-slate-800/80 rounded-xl p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-white">{studio.quiz.topic}</h3>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-white">{studio.quiz.topic}</h3>
+                {quizChecked && (
+                  <p aria-live="polite" className="text-xs text-cyan-300 font-mono tabular-nums mt-1">
+                    Score:{' '}
+                    {
+                      studio.quiz.questions.filter(
+                        (q) => selectedAnswers[q.id] === q.correctIndex
+                      ).length
+                    }{' '}
+                    / {studio.quiz.questions.length} correct
+                  </p>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => setQuizChecked(true)}
@@ -400,6 +454,7 @@ export function LearningStudioPage() {
                           <button
                             key={opt}
                             type="button"
+                            aria-pressed={isPicked}
                             onClick={() =>
                               setSelectedAnswers((prev) => ({ ...prev, [q.id]: optIdx }))
                             }

@@ -1169,3 +1169,484 @@ export function buildRoadmapFromCareer(
     status: t.status,
   }));
 }
+
+export function buildLocalLearningPlan(
+  targetGoal: string,
+  rawProfile?: Partial<AssessmentProfile> | null,
+  focusTopic?: string
+): import('../types/career').LearningStudioState {
+  const profile = normalizeAssessmentProfile(rawProfile);
+  const goalLabel = (targetGoal || 'Software & Career Readiness').trim();
+  const focus = (focusTopic || goalLabel).trim();
+  const weeklyHours = profile.hoursPerWeek;
+  const sessionHours = Math.max(1, Math.round((weeklyHours / 5) * 10) / 10);
+
+  return {
+    skillGaps: [
+      {
+        skill: `${focus} Core Foundations`,
+        currentLevel: profile.currentSkills.length > 0 ? 40 : 20,
+        targetLevel: 85,
+        priority: 'High',
+        levelBand: 'Beginner',
+        reason: `Core conceptual & practical base required for ${goalLabel}.`,
+      },
+      {
+        skill: 'Applied Problem Solving & Logic',
+        currentLevel: 35,
+        targetLevel: 80,
+        priority: 'High',
+        levelBand: 'Beginner',
+        reason: 'Tested directly in Indian competitions, technical interviews, and projects.',
+      },
+      {
+        skill: 'Portfolio Project Architecture & Git',
+        currentLevel: 25,
+        targetLevel: 75,
+        priority: 'Medium',
+        levelBand: 'Intermediate',
+        reason: 'Essential for documenting verifiable proof-of-work on GitHub.',
+      },
+      {
+        skill: 'Domain Testing, Security & Storytelling',
+        currentLevel: 20,
+        targetLevel: 70,
+        priority: 'Medium',
+        levelBand: 'Advanced',
+        reason: 'Separates ready internship applicants from passive course learners.',
+      },
+    ],
+    skillLevels: {
+      beginner: [
+        `${focus} Terminology & Core Workflow`,
+        'Structured Problem Decomposition',
+        'Version Control & Clean Documentation',
+      ],
+      intermediate: [
+        `End-to-End ${focus} Mini-Projects`,
+        'Debugging & Edge-Case Validation',
+        'Technical Writing & Demo Presentation',
+      ],
+      advanced: [
+        `Scalable ${goalLabel} Systems`,
+        'Automated Testing & Performance Tuning',
+        'Hackathon & Internship Interview Readiness',
+      ],
+    },
+    resources: [
+      {
+        id: 'fb-res-1',
+        title: `NPTEL / SWAYAM Foundation Track for ${goalLabel}`,
+        provider: 'NPTEL & SWAYAM India',
+        type: 'Course',
+        cost: 'Free',
+        url: 'https://swayam.gov.in/',
+        duration: 'Self-paced · 8 wks',
+        skillTag: focus,
+      },
+      {
+        id: 'fb-res-2',
+        title: 'NPTEL Computer Science & Engineering Catalog',
+        provider: 'IITs / IISc via NPTEL',
+        type: 'Video',
+        cost: 'Free',
+        url: 'https://nptel.ac.in/',
+        duration: 'Flexible modules',
+        skillTag: 'Core Concepts',
+      },
+      {
+        id: 'fb-res-3',
+        title: 'Interactive Coding & Web Curriculum',
+        provider: 'freeCodeCamp',
+        type: 'Practice',
+        cost: 'Free',
+        url: 'https://www.freecodecamp.org/',
+        duration: 'Hands-on exercises',
+        skillTag: 'Practical Coding',
+      },
+      {
+        id: 'fb-res-4',
+        title: 'MDN Web Docs & Technical Guides',
+        provider: 'Mozilla MDN',
+        type: 'Docs',
+        cost: 'Free',
+        url: 'https://developer.mozilla.org/en-US/docs/Learn',
+        duration: 'Reference',
+        skillTag: 'Web & APIs',
+      },
+    ],
+    weeklySchedule: [
+      { day: 'Monday', focus: `${focus}: Concept notes & guided examples`, hours: sessionHours, completed: false },
+      { day: 'Tuesday', focus: 'Hands-on exercises & logic drills', hours: sessionHours, completed: false },
+      { day: 'Wednesday', focus: `Apply ${focus} inside starter project`, hours: sessionHours, completed: false },
+      { day: 'Friday', focus: 'Testing, debugging & GitHub commit', hours: sessionHours, completed: false },
+      { day: 'Sunday', focus: 'Quiz checkpoint & weekly reflection', hours: sessionHours, completed: false },
+    ],
+    dailyTasks: [
+      {
+        id: `dt-fb-${Date.now()}-1`,
+        title: `Study 1 foundational module on ${focus} and summarize 3 key takeaways`,
+        durationMins: 35,
+        category: 'Foundations',
+        completed: false,
+      },
+      {
+        id: `dt-fb-${Date.now()}-2`,
+        title: 'Solve 3 practical logic or implementation exercises without looking at solutions first',
+        durationMins: 30,
+        category: 'Practice',
+        completed: false,
+      },
+      {
+        id: `dt-fb-${Date.now()}-3`,
+        title: 'Implement 1 small improvement in your active portfolio project',
+        durationMins: 40,
+        category: 'Projects',
+        completed: false,
+      },
+      {
+        id: `dt-fb-${Date.now()}-4`,
+        title: 'Document today’s progress cleanly in your README or study log',
+        durationMins: 15,
+        category: 'Documentation',
+        completed: false,
+      },
+    ],
+    quiz: {
+      topic: `${focus} Readiness Check`,
+      questions: [
+        {
+          id: 'q-fb-1',
+          question: `When starting a new topic like ${focus}, what builds real retention fastest?`,
+          options: [
+            'Watching 10 hours of tutorials passively before writing code',
+            'Combining short concept study with immediate hands-on mini-tasks and error debugging',
+            'Memorizing syntax without testing edge cases',
+            'Skipping documentation and jumping straight to deployment',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Active recall paired with immediate small-scale building solidifies mental models and surfaces real gaps early.',
+        },
+        {
+          id: 'q-fb-2',
+          question: 'What makes a student portfolio project credible to internship reviewers?',
+          options: [
+            'A clear problem statement, reproducible setup instructions, and tests',
+            'Only a screenshot with no source repository',
+            'Copying a template without documenting trade-offs',
+            'Hiding all known limitations',
+          ],
+          correctIndex: 0,
+          explanation:
+            'Reviewers value clarity of problem solving, reproducible code, tests, and honest documentation.',
+        },
+        {
+          id: 'q-fb-3',
+          question: 'How should you handle missing skills when preparing for opportunities?',
+          options: [
+            'Wait until every skill is 100% mastered before applying',
+            'Focus on high-priority skill gaps while shipping 1 measurable project milestone per week',
+            'Ignore weekly time constraints',
+            'Avoid feedback from peers or mentors',
+          ],
+          correctIndex: 1,
+          explanation:
+            'Closing high-priority skill gaps iteratively while shipping weekly keeps momentum realistic and measurable.',
+        },
+      ],
+    },
+    codingChallenge: {
+      title: `${focus}: Study Progress Calculator`,
+      language: 'Python',
+      prompt: `Write a function summarize_progress(completed, total) that returns a percentage rounded to the nearest integer and handles total == 0 safely without dividing by zero.`,
+      starterCode: `def summarize_progress(completed, total):\n    # Return 0 if total <= 0, else rounded percentage\n    pass\n\nprint(summarize_progress(3, 6))`,
+      hint: 'Check `if total <= 0: return 0` before dividing `completed / total * 100`.',
+      solutionOutline:
+        'Guard against zero/negative totals, clamp completed between 0 and total, and return round((completed / total) * 100).',
+      completed: false,
+    },
+    practicalExercise: {
+      title: `${focus} 1-Page Architecture & Practice Brief`,
+      objective: `Translate your current ${goalLabel} target into a concise 4-step practical build plan tailored for ${profile.educationLevel}.`,
+      steps: [
+        `List the top 2 concepts in ${focus} you need this week.`,
+        'Write a 3-sentence problem statement for a small local or campus tool.',
+        'Build and test a working minimal prototype in 60–90 minutes.',
+        'Save your code and reflection notes in a structured folder or GitHub repo.',
+      ],
+      completed: false,
+    },
+  };
+}
+
+export function buildLocalProjects(
+  targetGoal: string,
+  rawProfile?: Partial<AssessmentProfile> | null
+): import('../types/career').ProjectIdea[] {
+  const profile = normalizeAssessmentProfile(rawProfile);
+  const goal = (targetGoal || 'Software & Problem Solving').trim();
+  const stackBase =
+    profile.currentSkills.length >= 2
+      ? profile.currentSkills.slice(0, 3)
+      : ['Python / JavaScript', 'HTML/CSS', 'Git & GitHub'];
+
+  return [
+    {
+      id: `proj-fb-beg-${Date.now()}`,
+      title: `${goal}: Student Starter Tracker & Planner`,
+      level: 'Beginner',
+      estimatedWeeks: 2,
+      problemStatement: `${profile.educationLevel} students starting out in ${goal} often lose consistency because study tasks, notes, and milestones sit across scattered tools.`,
+      summary: `A focused beginner utility tailored to ${goal} with persistent tracking, clean filters, and daily progress feedback.`,
+      whyThisProject: `Applies your ${profile.hoursPerWeek} hrs/week routine directly to a small, shippable first build.`,
+      techStack: stackBase,
+      learningObjectives: [
+        'Break a problem statement into clear data fields and user flows',
+        'Handle empty, loading, and validation states cleanly',
+        'Publish reproducible setup instructions in a README',
+      ],
+      steps: [
+        { id: 'fb-p1-s1', title: 'Define 3 core user actions and sketch the screen layout', done: false },
+        { id: 'fb-p1-s2', title: 'Implement core state updates and local persistence', done: false },
+        { id: 'fb-p1-s3', title: 'Test edge cases (empty inputs, duplicates, resets)', done: false },
+        { id: 'fb-p1-s4', title: 'Push to GitHub with screenshots and a live demo link', done: false },
+      ],
+      expectedOutcome: 'First verified portfolio repository you can demo in college clubs or applications.',
+      portfolioTip: 'Highlight the specific student problem solved and include 2 clean screenshots.',
+      githubGuidance: [
+        'Include Problem Statement, Tech Stack, and Run Instructions in README.md.',
+        'Commit small, descriptive milestones rather than a single giant upload.',
+        'Tag release v1.0 once edge cases pass.',
+      ],
+      status: 'not_started',
+    },
+    {
+      id: `proj-fb-int-${Date.now()}`,
+      title: `${goal}: Real-World Campus Data & Workflow Analyzer`,
+      level: 'Intermediate',
+      estimatedWeeks: 3,
+      problemStatement: `Teams preparing for Indian hackathons and internships need reliable structured analysis rather than manual spreadsheet guesswork.`,
+      summary: `An intermediate web/API project analyzing structured datasets related to ${goal} with validation and exportable insights.`,
+      whyThisProject: 'Bridges beginner fundamentals to real engineering rigor with input sanitization and tests.',
+      techStack: [...stackBase.slice(0, 2), 'REST API / JSON', 'Automated Tests'],
+      learningObjectives: [
+        'Validate and sanitize untrusted inputs safely',
+        'Structure modular logic separated from UI rendering',
+        'Write unit tests verifying core calculations and edge cases',
+      ],
+      steps: [
+        { id: 'fb-p2-s1', title: 'Design schema and curate realistic sample datasets', done: false },
+        { id: 'fb-p2-s2', title: 'Build core analyzer module with boundary validation', done: false },
+        { id: 'fb-p2-s3', title: 'Add interactive filters and summary visualizations', done: false },
+        { id: 'fb-p2-s4', title: 'Write 6+ automated unit tests and document results', done: false },
+      ],
+      expectedOutcome: 'Demonstrates tested engineering discipline suited for SIH or summer internship screening.',
+      portfolioTip: 'Mention exact test coverage or sample dataset scale in your resume bullet.',
+      githubGuidance: [
+        'Separate domain logic into cleanly named modules with unit tests.',
+        'Add a sample `/data` script so reviewers can test in one command.',
+        'Document architecture trade-offs briefly in README.md.',
+      ],
+      status: 'not_started',
+    },
+    {
+      id: `proj-fb-adv-${Date.now()}`,
+      title: `${goal}: Production-Grade Capstone & Evaluation Suite`,
+      level: 'Advanced',
+      estimatedWeeks: 5,
+      problemStatement: `Advanced internship and entry-level interviews reward systems built with measurable reliability, security, and performance benchmarks.`,
+      summary: `A complete end-to-end capstone in ${goal} featuring authenticated workflows, automated validation, and benchmark documentation.`,
+      whyThisProject: 'Positions you strongly for competitive off-campus internships, GSoC, and fresher roles.',
+      techStack: ['TypeScript / Python', 'Automated Testing', 'Security & Performance Audits'],
+      learningObjectives: [
+        'Design end-to-end architecture with clear failure-recovery paths',
+        'Apply input sanitization, rate limiting, and accessibility checks',
+        'Measure and document system latency and reliability',
+      ],
+      steps: [
+        { id: 'fb-p3-s1', title: 'Draft architecture spec and security/failure checklist', done: false },
+        { id: 'fb-p3-s2', title: 'Build core backend + frontend workflow with error boundaries', done: false },
+        { id: 'fb-p3-s3', title: 'Run end-to-end tests and fix accessibility or edge-case bugs', done: false },
+        { id: 'fb-p3-s4', title: 'Publish deployed demo, benchmark summary, and walkthrough', done: false },
+      ],
+      expectedOutcome: 'A flagship GitHub capstone proving production readiness to hiring teams.',
+      portfolioTip: 'Lead with measurable outcomes (e.g., latency, tests passed, users tested).',
+      githubGuidance: [
+        'Add CI workflow badge or test command instructions in README.md.',
+        'Include an Architecture Diagram and Known Limitations section.',
+        'Record a crisp 90-second demo walkthrough.',
+      ],
+      status: 'not_started',
+    },
+  ];
+}
+
+export function buildLocalTodayActions(
+  workspace: import('../types/career').StudentWorkspaceState
+): import('../types/career').TodayAction[] {
+  const nextMilestone = workspace.roadmap.find((m) => m.status !== 'completed');
+  const activeProject = workspace.projects.find((p) => p.status !== 'completed');
+  const nextDaily = workspace.learningStudio.dailyTasks.find((t) => !t.completed);
+
+  return [
+    {
+      id: `td-fb-${Date.now()}-1`,
+      priority: 1,
+      title: nextDaily
+        ? nextDaily.title
+        : `Complete 1 focused practice block for ${workspace.targetGoal}`,
+      module: 'Learning',
+      estimatedTime: nextDaily ? `${nextDaily.durationMins} mins` : '35 mins',
+      whyItMatters:
+        'Keeps your daily study streak growing while closing your highest-priority skill gap.',
+      completed: false,
+    },
+    {
+      id: `td-fb-${Date.now()}-2`,
+      priority: 2,
+      title: activeProject
+        ? `Advance next step in "${activeProject.title}"`
+        : `Review project deliverables for ${workspace.targetGoal}`,
+      module: 'Projects',
+      estimatedTime: '45 mins',
+      whyItMatters:
+        'Hands-on project execution builds verifiable GitHub proof-of-work for applications.',
+      completed: false,
+    },
+    {
+      id: `td-fb-${Date.now()}-3`,
+      priority: 3,
+      title: nextMilestone
+        ? `Check milestone progress: ${nextMilestone.title}`
+        : 'Shortlist 1 aligned hackathon or internship in Opportunity Hub',
+      module: nextMilestone ? 'Roadmap' : 'Opportunities',
+      estimatedTime: '20 mins',
+      whyItMatters:
+        'Keeps your weekly study effort directly tied to upcoming milestones and deadlines.',
+      completed: false,
+    },
+  ];
+}
+
+export function buildLocalAgentPlan(
+  workspace: import('../types/career').StudentWorkspaceState,
+  userPrompt?: string
+): import('../types/career').CareerAgentPlan {
+  const activeProject = workspace.projects.find((p) => p.status !== 'completed');
+  const topGap = workspace.learningStudio.skillGaps[0];
+  const nextMilestone = workspace.roadmap.find((m) => m.status !== 'completed');
+  const focusNote = userPrompt?.trim()
+    ? `Adapted for: ${userPrompt.trim().slice(0, 80)}`
+    : `Balanced ${workspace.assessment.hoursPerWeek} hrs/week execution toward ${workspace.targetGoal}`;
+
+  return {
+    weekLabel: 'Current Week · Adaptive Fallback Plan',
+    focusTheme: focusNote,
+    nextBestAction: {
+      title: activeProject
+        ? `Complete next build step on ${activeProject.title}`
+        : `Close high-priority gap: ${topGap?.skill || workspace.targetGoal}`,
+      module: activeProject ? 'Projects' : 'Learning',
+      estimatedTime: '45 mins',
+      whyItMatters:
+        'Shipping tangible project milestones while closing core skill gaps gives the highest ROI on your weekly study hours.',
+    },
+    missingSkillsAlert: workspace.learningStudio.skillGaps
+      .slice(0, 3)
+      .map((g) => `${g.skill} (${g.currentLevel}% → ${g.targetLevel}%)`),
+    weeklyActions: [
+      {
+        id: `ag-fb-${Date.now()}-1`,
+        day: 'Today',
+        action: topGap
+          ? `Practice ${topGap.skill} foundations & solve coding challenge`
+          : 'Complete 1 Learning Studio study block',
+        module: 'Learning',
+        rationale: 'Addresses your top prioritized skill gap early in the week.',
+        completed: false,
+      },
+      {
+        id: `ag-fb-${Date.now()}-2`,
+        day: 'Wednesday',
+        action: activeProject
+          ? `Ship 1 checklist step in ${activeProject.title}`
+          : 'Document your latest project work in GitHub',
+        module: 'Projects',
+        rationale: 'Translates theory into measurable portfolio evidence.',
+        completed: false,
+      },
+      {
+        id: `ag-fb-${Date.now()}-3`,
+        day: 'Friday',
+        action: 'Review matched competitions, internships, or scholarships and update tracker notes',
+        module: 'Opportunities',
+        rationale: 'Keeps real-world submission cycles aligned with your readiness.',
+        completed: false,
+      },
+      {
+        id: `ag-fb-${Date.now()}-4`,
+        day: 'Sunday',
+        action: nextMilestone
+          ? `Update milestone status for "${nextMilestone.title}"`
+          : 'Run weekly quiz & review readiness metrics',
+        module: 'Roadmap',
+        rationale: 'Locks consistent weekly momentum without burnout.',
+        completed: false,
+      },
+    ],
+    decisionCheckpoint: {
+      question: `With ${workspace.assessment.hoursPerWeek} hrs/week available for ${workspace.targetGoal}, what should take priority next?`,
+      options: [
+        'Project Depth — Finish & publish 1 standout portfolio build first',
+        'Core Fundamentals — Strengthen foundational coursework & quizzes first',
+        'Opportunity Sprint — Prepare an upcoming hackathon or internship submission',
+      ],
+      selectedOption:
+        workspace.agentPlan?.decisionCheckpoint?.selectedOption ??
+        'Project Depth — Finish & publish 1 standout portfolio build first',
+    },
+  };
+}
+
+export function buildLocalAgentChatReply(
+  workspace: import('../types/career').StudentWorkspaceState,
+  message: string
+): { reply: string; suggestedNext: string } {
+  const lower = message.toLowerCase();
+  const doneMilestones = workspace.roadmap.filter((m) => m.status === 'completed').length;
+  const activeProject = workspace.projects.find((p) => p.status !== 'completed');
+  const topGap = workspace.learningStudio.skillGaps[0];
+
+  if (lower.includes('project') || lower.includes('github') || lower.includes('portfolio')) {
+    const targetProj = activeProject?.title || workspace.projects[0]?.title || workspace.targetGoal;
+    return {
+      reply: `For your goal (${workspace.targetGoal}) at ${workspace.assessment.educationLevel}, focus on completing "${targetProj}". Keep commits small, include clear setup steps and unit tests in your README, and highlight the exact student problem solved.`,
+      suggestedNext: `Open Project Builder and complete the next step of "${targetProj}"`,
+    };
+  }
+
+  if (
+    lower.includes('internship') ||
+    lower.includes('job') ||
+    lower.includes('hackathon') ||
+    lower.includes('opportunity')
+  ) {
+    return {
+      reply: `You currently track ${workspace.trackedOpportunities.length} opportunities alongside ${doneMilestones}/${workspace.roadmap.length} roadmap milestones. Pairing 1 documented project with verified portals like SIH, NPTEL fellowships, or open-source builds gives the strongest application signal for ${workspace.assessment.educationLevel}.`,
+      suggestedNext: 'Review eligible internships & hackathons in Opportunity Hub',
+    };
+  }
+
+  if (lower.includes('skill') || lower.includes('learn') || lower.includes('study')) {
+    return {
+      reply: `Within your ${workspace.assessment.hoursPerWeek} hrs/week schedule, your highest-leverage gap right now is "${topGap?.skill || workspace.targetGoal}". Pair one free NPTEL/SWAYAM or MDN module with this week's Coding Challenge for measurable progress.`,
+      suggestedNext: `Complete "${topGap?.skill || 'Core Skill'}" tasks in Learning Studio`,
+    };
+  }
+
+  return {
+    reply: `Based on your ${workspace.assessment.educationLevel} profile and active goal (${workspace.targetGoal}), you have completed ${doneMilestones}/${workspace.roadmap.length} roadmap milestones. At ${workspace.assessment.hoursPerWeek} hrs/week, your highest-impact move right now is: "${workspace.agentPlan.nextBestAction.title}".`,
+    suggestedNext: workspace.agentPlan.nextBestAction.title,
+  };
+}

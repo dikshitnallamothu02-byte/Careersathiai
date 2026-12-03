@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Compass } from 'lucide-react';
 
 interface ResilientImageProps {
@@ -15,6 +15,10 @@ export function ResilientImage({
   fallbackLabel,
 }: ResilientImageProps) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (failed || !src) {
     return (

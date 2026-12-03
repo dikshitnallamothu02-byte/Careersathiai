@@ -118,6 +118,7 @@ export function OnboardingPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || aiLoading === 'discovery') return;
     setSubmitting(true);
     try {
       const finalized = normalizeAssessmentProfile({
@@ -138,7 +139,10 @@ export function OnboardingPage() {
 
   return (
     <div className="min-h-screen bg-[#060B18] text-slate-100 py-8 px-4 sm:px-6">
-      <div className="max-w-3xl mx-auto space-y-6">
+      <a href="#main-content" className="skip-link">
+        Skip to assessment form
+      </a>
+      <main id="main-content" tabIndex={-1} className="max-w-3xl mx-auto space-y-6 outline-none">
         {/* Top Navigation Back & Demo Shortcut */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <button
@@ -184,7 +188,14 @@ export function OnboardingPage() {
               favorite activities, work style, time budget, and constraints gives grounded paths
               you can always edit later.
             </p>
-            <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden pt-0">
+            <div
+              role="progressbar"
+              aria-label="Assessment progress"
+              aria-valuenow={step}
+              aria-valuemin={1}
+              aria-valuemax={4}
+              className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden pt-0"
+            >
               <div
                 className="h-full bg-gradient-to-r from-blue-500 to-cyan-400 transition-all duration-300"
                 style={{ width: `${(step / 4) * 100}%` }}
@@ -197,22 +208,30 @@ export function OnboardingPage() {
               <div className="space-y-5">
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-slate-200 mb-1.5">
+                    <label
+                      htmlFor="onboarding-name"
+                      className="block text-sm font-medium text-slate-200 mb-1.5"
+                    >
                       Your First Name
                     </label>
                     <input
+                      id="onboarding-name"
                       type="text"
                       value={form.displayName}
                       onChange={(e) => setForm({ ...form, displayName: e.target.value })}
                       placeholder="e.g., Rohan, Priya"
-                      className="w-full px-3.5 py-2.5 bg-[#070D1D] border border-slate-700 rounded-lg text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+                      className="w-full px-3.5 py-2.5 bg-[#070D1D] border border-slate-700 rounded-lg text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-200 mb-1.5">
+                    <label
+                      htmlFor="onboarding-edu"
+                      className="block text-sm font-medium text-slate-200 mb-1.5"
+                    >
                       Current Education Stage
                     </label>
                     <select
+                      id="onboarding-edu"
                       value={form.educationLevel}
                       onChange={(e) =>
                         setForm({ ...form, educationLevel: e.target.value as EducationLevel })
@@ -229,22 +248,26 @@ export function OnboardingPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-200 mb-1.5">
+                  <label
+                    htmlFor="onboarding-stream"
+                    className="block text-sm font-medium text-slate-200 mb-1.5"
+                  >
                     Current Board, Stream, or Engineering Branch
                   </label>
                   <input
+                    id="onboarding-stream"
                     type="text"
                     value={form.streamOrBranch}
                     onChange={(e) => setForm({ ...form, streamOrBranch: e.target.value })}
                     placeholder="e.g., CBSE Class 10, Class 12 MPC, B.Tech CSE 2nd Year"
-                    className="w-full px-3.5 py-2.5 bg-[#070D1D] border border-slate-700 rounded-lg text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3.5 py-2.5 bg-[#070D1D] border border-slate-700 rounded-lg text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-200 mb-2">
+                  <p className="block text-sm font-medium text-slate-200 mb-2">
                     Subjects you enjoy or study currently
-                  </label>
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     {SUBJECT_SUGGESTIONS.map((subj) => {
                       const active = form.subjects.includes(subj);
@@ -252,6 +275,7 @@ export function OnboardingPage() {
                         <button
                           key={subj}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => toggleListItem('subjects', subj)}
                           className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
                             active
@@ -267,10 +291,11 @@ export function OnboardingPage() {
                   <div className="mt-2.5 flex gap-2">
                     <input
                       type="text"
+                      aria-label="Add another subject"
                       value={customSubject}
                       onChange={(e) => setCustomSubject(e.target.value)}
                       placeholder="Add another subject..."
-                      className="flex-1 px-3 py-2 bg-[#070D1D] border border-slate-700 rounded-lg text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+                      className="flex-1 px-3 py-2 bg-[#070D1D] border border-slate-700 rounded-lg text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
                     />
                     <button
                       type="button"
@@ -289,9 +314,9 @@ export function OnboardingPage() {
             {step === 2 && (
               <div className="space-y-5">
                 <div>
-                  <label className="block text-sm font-medium text-slate-200 mb-2">
+                  <p className="block text-sm font-medium text-slate-200 mb-2">
                     Areas that spark your curiosity
-                  </label>
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     {INTEREST_SUGGESTIONS.map((item) => {
                       const active = form.interests.includes(item);
@@ -299,6 +324,7 @@ export function OnboardingPage() {
                         <button
                           key={item}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => toggleListItem('interests', item)}
                           className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
                             active
@@ -314,9 +340,9 @@ export function OnboardingPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-200 mb-2">
+                  <p className="block text-sm font-medium text-slate-200 mb-2">
                     Activities you lose track of time doing
-                  </label>
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     {ACTIVITY_SUGGESTIONS.map((item) => {
                       const active = form.favoriteActivities.includes(item);
@@ -324,6 +350,7 @@ export function OnboardingPage() {
                         <button
                           key={item}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => toggleListItem('favoriteActivities', item)}
                           className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
                             active
@@ -339,9 +366,9 @@ export function OnboardingPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-200 mb-2">
+                  <p className="block text-sm font-medium text-slate-200 mb-2">
                     Personal strengths (even outside marks)
-                  </label>
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     {STRENGTH_SUGGESTIONS.map((item) => {
                       const active = form.strengths.includes(item);
@@ -349,6 +376,7 @@ export function OnboardingPage() {
                         <button
                           key={item}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => toggleListItem('strengths', item)}
                           className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
                             active
@@ -368,16 +396,22 @@ export function OnboardingPage() {
             {step === 3 && (
               <div className="space-y-5">
                 <div>
-                  <label className="block text-sm font-medium text-slate-200 mb-2">
+                  <p id="work-style-label" className="block text-sm font-medium text-slate-200 mb-2">
                     Preferred Work Style
-                  </label>
-                  <div className="grid sm:grid-cols-2 gap-3">
+                  </p>
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="work-style-label"
+                    className="grid sm:grid-cols-2 gap-3"
+                  >
                     {WORK_STYLES.map((style) => {
                       const active = form.workStyle === style;
                       return (
                         <button
                           key={style}
                           type="button"
+                          role="radio"
+                          aria-checked={active}
                           onClick={() => setForm({ ...form, workStyle: style })}
                           className={`p-3.5 text-left text-sm rounded-lg border transition-colors ${
                             active
@@ -393,15 +427,19 @@ export function OnboardingPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-200 mb-1.5">
+                  <label
+                    htmlFor="onboarding-ambitions"
+                    className="block text-sm font-medium text-slate-200 mb-1.5"
+                  >
                     Your Questions, Confusion, or Career Ambitions
                   </label>
                   <textarea
+                    id="onboarding-ambitions"
                     rows={4}
                     value={form.ambitions}
                     onChange={(e) => setForm({ ...form, ambitions: e.target.value })}
                     placeholder="e.g., I'm finishing Class 10 and unsure between PCM for B.Tech CSE vs Design (UCEED). Or: I'm in 3rd-year CSE aiming for AI/Backend internships."
-                    className="w-full px-3.5 py-2.5 bg-[#070D1D] border border-slate-700 rounded-lg text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3.5 py-2.5 bg-[#070D1D] border border-slate-700 rounded-lg text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
                   />
                 </div>
               </div>
@@ -410,9 +448,9 @@ export function OnboardingPage() {
             {step === 4 && (
               <div className="space-y-5">
                 <div>
-                  <label className="block text-sm font-medium text-slate-200 mb-2">
+                  <p className="block text-sm font-medium text-slate-200 mb-2">
                     Current Skills (select any you have tried)
-                  </label>
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     {SKILL_SUGGESTIONS.map((skill) => {
                       const active = form.currentSkills.includes(skill);
@@ -420,6 +458,7 @@ export function OnboardingPage() {
                         <button
                           key={skill}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => toggleListItem('currentSkills', skill)}
                           className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
                             active
@@ -435,10 +474,11 @@ export function OnboardingPage() {
                   <div className="mt-2.5 flex gap-2">
                     <input
                       type="text"
+                      aria-label="Add another skill"
                       value={customSkill}
                       onChange={(e) => setCustomSkill(e.target.value)}
                       placeholder="Add another skill..."
-                      className="flex-1 px-3 py-2 bg-[#070D1D] border border-slate-700 rounded-lg text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+                      className="flex-1 px-3 py-2 bg-[#070D1D] border border-slate-700 rounded-lg text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
                     />
                     <button
                       type="button"
@@ -454,7 +494,7 @@ export function OnboardingPage() {
 
                 <div>
                   <div className="flex items-center justify-between text-sm mb-2">
-                    <label className="font-medium text-slate-200">
+                    <label htmlFor="onboarding-hours" className="font-medium text-slate-200">
                       Available Study & Build Time per Week
                     </label>
                     <span className="font-mono tabular-nums text-cyan-300 font-semibold">
@@ -462,6 +502,7 @@ export function OnboardingPage() {
                     </span>
                   </div>
                   <input
+                    id="onboarding-hours"
                     type="range"
                     min={3}
                     max={30}
@@ -472,15 +513,19 @@ export function OnboardingPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-200 mb-1.5">
+                  <label
+                    htmlFor="onboarding-constraints"
+                    className="block text-sm font-medium text-slate-200 mb-1.5"
+                  >
                     Real-World Constraints (city, device, budget, exam schedule)
                   </label>
                   <textarea
+                    id="onboarding-constraints"
                     rows={3}
                     value={form.constraints}
                     onChange={(e) => setForm({ ...form, constraints: e.target.value })}
                     placeholder="e.g., Need free online resources, balancing board exams, Tier-2 college without on-campus AI recruiters."
-                    className="w-full px-3.5 py-2.5 bg-[#070D1D] border border-slate-700 rounded-lg text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3.5 py-2.5 bg-[#070D1D] border border-slate-700 rounded-lg text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
@@ -541,7 +586,7 @@ export function OnboardingPage() {
             </div>
           </form>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

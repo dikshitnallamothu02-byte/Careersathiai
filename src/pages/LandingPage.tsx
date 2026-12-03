@@ -64,7 +64,10 @@ export function LandingPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#060B18] text-slate-100">
+    <div id="top" className="min-h-screen bg-[#060B18] text-slate-100">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <GoogleAuthModal />
 
       {/* 3-Zone Top Bar Contract */}
@@ -117,7 +120,7 @@ export function LandingPage() {
         </div>
       </header>
 
-      <main id="top">
+      <main id="main-content" tabIndex={-1} className="focus:outline-none">
         {/* Hero Section */}
         <section className="max-w-7xl mx-auto px-6 pt-12 pb-14 lg:pt-16 lg:pb-20">
           <div className="grid lg:grid-cols-12 gap-10 items-stretch">

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   auth,
@@ -8,12 +8,18 @@ import {
   signOutFirebase,
   testFirestoreConnection,
 } from '../lib/firebase';
+import { buildAgentStateSummary } from '../lib/careerUtils';
 import {
   CLASS_10_DEMO_STATE,
   CSE_COLLEGE_DEMO_STATE,
   createBlankWorkspace,
 } from '../data/demoJourneys';
 import {
+  buildLocalAgentChatReply,
+  buildLocalAgentPlan,
+  buildLocalLearningPlan,
+  buildLocalProjects,
+  buildLocalTodayActions,
   buildRoadmapFromCareer,
   generateLocalFallbackRecommendations,
   normalizeAssessmentProfile,
@@ -92,25 +98,52 @@ interface WorkspaceContextValue {
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
+export function isValidWorkspaceShape(candidate: unknown): candidate is StudentWorkspaceState {
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return false;
+  const p = candidate as Record<string, unknown>;
+  const assessment = p.assessment as Record<string, unknown> | undefined;
+  const studio = p.learningStudio as Record<string, unknown> | undefined;
+  const agentPlan = p.agentPlan as Record<string, unknown> | undefined;
+
+  return (
+    typeof p.profileId === 'string' &&
+    typeof p.targetGoal === 'string' &&
+    typeof p.learningStreak === 'number' &&
+    Boolean(assessment && typeof assessment.educationLevel === 'string') &&
+    Array.isArray(p.careerRecommendations) &&
+    Array.isArray(p.roadmap) &&
+    Array.isArray(p.projects) &&
+    Array.isArray(p.trackedOpportunities) &&
+    Array.isArray(p.todayActions) &&
+    Array.isArray(p.agentChat) &&
+    Boolean(
+      studio &&
+        Array.isArray(studio.skillGaps) &&
+        studio.skillLevels &&
+        Array.isArray(studio.dailyTasks) &&
+        Array.isArray(studio.weeklySchedule) &&
+        studio.quiz &&
+        studio.codingChallenge &&
+        studio.practicalExercise
+    ) &&
+    Boolean(agentPlan && agentPlan.nextBestAction && Array.isArray(agentPlan.weeklyActions))
+  );
+}
+
 function loadInitialLocalWorkspace(): StudentWorkspaceState {
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as StudentWorkspaceState;
-      if (
-        parsed &&
-        parsed.assessment &&
-        Array.isArray(parsed.roadmap) &&
-        Array.isArray(parsed.todayActions) &&
-        parsed.learningStudio?.skillLevels
-      ) {
+      const parsed = JSON.parse(raw) as unknown;
+      if (isValidWorkspaceShape(parsed)) {
         return parsed;
       }
+      localStorage.removeItem(LOCAL_STORAGE_KEY);
     }
   } catch {
     // ignore corrupted local storage
   }
-  return CLASS_10_DEMO_STATE;
+  return structuredClone(CLASS_10_DEMO_STATE);
 }
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
@@ -132,7 +165,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [aiConfigured, setAiConfigured] = useState<boolean>(true);
   const [aiLoading, setAiLoading] = useState<string | null>(null);
   const [aiError, setAiErrorState] = useState<string | null>(null);
-  const latestAiErrorRef = React.useRef<string | null>(null);
+  const latestAiErrorRef = useRef<string | null>(null);
+  const workspaceRef = useRef<StudentWorkspaceState>(workspace);
+  const userRef = useRef<User | null>(user);
+  const inFlightRequestsRef = useRef<Map<string, Promise<unknown>>>(new Map());
+  const abortControllersRef = useRef<Map<string, AbortController>>(new Map());
+
+  workspaceRef.current = workspace;
+  userRef.current = user;
+
   const setAiError = (msg: string | null) => {
     latestAiErrorRef.current = msg;
     setAiErrorState(msg);
@@ -144,32 +185,63 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     generatedAt: null,
   });
 
+  const abortAllAiRequests = () => {
+    for (const controller of abortControllersRef.current.values()) {
+      controller.abort();
+    }
+    abortControllersRef.current.clear();
+    inFlightRequestsRef.current.clear();
+  };
+
   useEffect(() => {
     void testFirestoreConnection();
-    fetch('/api/health')
+    const healthController = new AbortController();
+    fetch('/api/health', { signal: healthController.signal })
       .then((r) => r.json())
       .then((data) => {
         if (typeof data?.aiConfigured === 'boolean') {
           setAiConfigured(data.aiConfigured);
         }
       })
-      .catch(() => setAiConfigured(false));
+      .catch(() => {
+        if (!healthController.signal.aborted) {
+          setAiConfigured(false);
+        }
+      });
+    return () => {
+      healthController.abort();
+      abortAllAiRequests();
+    };
   }, []);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      userRef.current = firebaseUser;
       setUser(firebaseUser);
       setAuthReady(true);
       if (firebaseUser) {
         setShowAuthModal(false);
+        if (firebaseUser.emailVerified === false) {
+          setSyncStatus('demo');
+          setAiError(
+            'Your Google account email is not marked verified yet. Cloud sync stays paused while local workspace mode remains active.'
+          );
+          return;
+        }
         try {
           setSyncStatus('saving');
           const remote = await loadUserWorkspace(firebaseUser.uid);
-          if (remote && Array.isArray(remote.todayActions)) {
+          if (remote && isValidWorkspaceShape(remote)) {
+            workspaceRef.current = remote;
             setWorkspace(remote);
+            try {
+              localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(remote));
+            } catch {
+              // ignore storage quota errors
+            }
             setSyncStatus('synced');
           } else {
-            await saveUserWorkspace(firebaseUser.uid, workspace);
+            await saveUserWorkspace(firebaseUser.uid, workspaceRef.current);
             setSyncStatus('synced');
           }
         } catch {
@@ -180,7 +252,6 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       }
     });
     return () => unsubscribe();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const setRequireGoogleGate = (val: boolean) => {
@@ -193,15 +264,17 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   };
 
   const persistWorkspace = (next: StudentWorkspaceState) => {
+    workspaceRef.current = next;
     setWorkspace(next);
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
     } catch {
       // ignore quota errors
     }
-    if (user) {
+    const activeUser = userRef.current;
+    if (activeUser && activeUser.emailVerified !== false) {
       setSyncStatus('saving');
-      void saveUserWorkspace(user.uid, next)
+      void saveUserWorkspace(activeUser.uid, next)
         .then(() => setSyncStatus('synced'))
         .catch(() => setSyncStatus('error'));
     }
@@ -211,6 +284,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     journey: 'demo_class10' | 'demo_cse',
     targetRoute: AppRoute = 'dashboard'
   ) => {
+    abortAllAiRequests();
+    setAiLoading(null);
     const next =
       journey === 'demo_class10'
         ? structuredClone(CLASS_10_DEMO_STATE)
@@ -226,6 +301,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   };
 
   const startFreshOnboarding = () => {
+    abortAllAiRequests();
+    setAiLoading(null);
     const blank = createBlankWorkspace(user?.displayName || 'Student');
     persistWorkspace(blank);
     setAiError(null);
@@ -237,68 +314,89 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     body: Record<string, unknown>,
     loadingKey: string
   ): Promise<T | null> => {
+    const existingPromise = inFlightRequestsRef.current.get(loadingKey) as
+      | Promise<T | null>
+      | undefined;
+    if (existingPromise) {
+      return existingPromise;
+    }
+
+    const controller = new AbortController();
+    abortControllersRef.current.set(loadingKey, controller);
     setAiLoading(loadingKey);
     setAiError(null);
-    try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (auth.currentUser) {
-        try {
-          const token = await auth.currentUser.getIdToken();
-          headers.Authorization = `Bearer ${token}`;
-        } catch {
-          // proceed without token if refresh fails
+
+    const requestPromise = (async (): Promise<T | null> => {
+      try {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (auth.currentUser) {
+          try {
+            const token = await auth.currentUser.getIdToken();
+            headers.Authorization = `Bearer ${token}`;
+          } catch {
+            // proceed without token if refresh fails
+          }
         }
-      }
 
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-      });
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        });
 
-      const rawText = await res.text();
-      let data: Record<string, unknown> = {};
-      const contentType = res.headers.get('content-type') || '';
+        const rawText = await res.text();
+        let data: Record<string, unknown> = {};
+        const contentType = res.headers.get('content-type') || '';
 
-      if (contentType.includes('application/json') || rawText.trim().startsWith('{')) {
-        try {
-          data = JSON.parse(rawText) as Record<string, unknown>;
-        } catch (parseErr) {
-          console.error(`[CareerSaathi Client] Failed to parse JSON from ${endpoint}:`, parseErr);
-          setAiError(`Server returned malformed JSON (HTTP ${res.status}).`);
+        if (contentType.includes('application/json') || rawText.trim().startsWith('{')) {
+          try {
+            data = JSON.parse(rawText) as Record<string, unknown>;
+          } catch (parseErr) {
+            console.error(`[CareerSaathi Client] Failed to parse JSON from ${endpoint}:`, parseErr);
+            setAiError(`Server returned malformed JSON (HTTP ${res.status}).`);
+            return null;
+          }
+        } else {
+          console.warn(
+            `[CareerSaathi Client] ${endpoint} returned non-JSON response (${contentType || 'unknown'}, HTTP ${res.status})`
+          );
+          setAiError(
+            `Live AI service is temporarily unavailable (HTTP ${res.status} proxy response).`
+          );
           return null;
         }
-      } else {
-        console.warn(
-          `[CareerSaathi Client] ${endpoint} returned non-JSON response (${contentType || 'unknown'}, HTTP ${res.status})`
-        );
-        setAiError(
-          `Live AI service is temporarily unavailable (HTTP ${res.status} proxy response).`
-        );
-        return null;
-      }
 
-      if (!res.ok) {
-        const errMsg =
-          typeof data?.error === 'string' && data.error.trim().length > 0
-            ? data.error
-            : `AI service returned HTTP ${res.status}.`;
-        console.warn(`[CareerSaathi Client] ${endpoint} returned HTTP ${res.status}:`, errMsg);
-        setAiError(errMsg);
+        if (!res.ok) {
+          const errMsg =
+            typeof data?.error === 'string' && data.error.trim().length > 0
+              ? data.error
+              : `AI service returned HTTP ${res.status}.`;
+          console.warn(`[CareerSaathi Client] ${endpoint} returned HTTP ${res.status}:`, errMsg);
+          setAiError(errMsg);
+          return null;
+        }
+        return data as T;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return null;
+        }
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Network issue reaching CareerSaathi AI server.';
+        console.error(`[CareerSaathi Client] Network error calling ${endpoint}:`, msg);
+        setAiError(msg);
         return null;
+      } finally {
+        abortControllersRef.current.delete(loadingKey);
+        inFlightRequestsRef.current.delete(loadingKey);
+        setAiLoading((current) => (current === loadingKey ? null : current));
       }
-      return data as T;
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Network issue reaching CareerSaathi AI server.';
-      console.error(`[CareerSaathi Client] Network error calling ${endpoint}:`, msg);
-      setAiError(msg);
-      return null;
-    } finally {
-      setAiLoading(null);
-    }
+    })();
+
+    inFlightRequestsRef.current.set(loadingKey, requestPromise);
+    return requestPromise;
   };
 
   const executeCareerDiscovery = async (
@@ -452,126 +550,170 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   };
 
   const regenerateRoadmap = async () => {
+    const snapshot = workspaceRef.current;
     const result = await callAiEndpoint<{ milestones: RoadmapMilestone[] }>(
       '/api/ai/roadmap',
       {
-        targetGoal: workspace.targetGoal,
-        assessment: workspace.assessment,
+        targetGoal: snapshot.targetGoal,
+        assessment: snapshot.assessment,
       },
       'roadmap'
     );
+    const latest = workspaceRef.current;
     if (result?.milestones?.length) {
       persistWorkspace({
-        ...workspace,
+        ...latest,
         roadmap: result.milestones,
         lastAiSyncAt: new Date().toLocaleTimeString(),
       });
+      return;
     }
+
+    const selected =
+      latest.careerRecommendations.find((c) => c.id === latest.selectedCareerId) ||
+      latest.careerRecommendations[0] ||
+      normalizeCareerRecommendation({ title: latest.targetGoal }, 0, true);
+
+    persistWorkspace({
+      ...latest,
+      roadmap: buildRoadmapFromCareer(selected, latest.assessment),
+      lastAiSyncAt: 'Local Fallback Engine',
+    });
   };
 
   const toggleMilestoneStatus = (id: string) => {
+    const latest = workspaceRef.current;
     const order: RoadmapMilestone['status'][] = ['upcoming', 'in_progress', 'completed'];
-    const nextRoadmap = workspace.roadmap.map((m) => {
+    const nextRoadmap = latest.roadmap.map((m) => {
       if (m.id !== id) return m;
       const nextStatus = order[(order.indexOf(m.status) + 1) % order.length];
       return { ...m, status: nextStatus };
     });
-    persistWorkspace({ ...workspace, roadmap: nextRoadmap });
+    persistWorkspace({ ...latest, roadmap: nextRoadmap });
   };
 
   const regenerateLearningPlan = async (focusTopic?: string) => {
+    const snapshot = workspaceRef.current;
     const result = await callAiEndpoint<LearningStudioState>(
       '/api/ai/learning-plan',
       {
-        targetGoal: workspace.targetGoal,
-        assessment: workspace.assessment,
+        targetGoal: snapshot.targetGoal,
+        assessment: snapshot.assessment,
         focusTopic,
       },
       'learning'
     );
+    const latest = workspaceRef.current;
     if (result?.skillGaps) {
       persistWorkspace({
-        ...workspace,
+        ...latest,
         learningStudio: result,
         lastAiSyncAt: new Date().toLocaleTimeString(),
       });
+      return;
     }
+
+    const fallbackStudio = buildLocalLearningPlan(
+      latest.targetGoal,
+      latest.assessment,
+      focusTopic
+    );
+    persistWorkspace({
+      ...latest,
+      learningStudio: fallbackStudio,
+      lastAiSyncAt: 'Local Fallback Engine',
+    });
   };
 
   const toggleDailyTask = (id: string) => {
-    const tasks = workspace.learningStudio.dailyTasks.map((t) =>
+    const latest = workspaceRef.current;
+    const tasks = latest.learningStudio.dailyTasks.map((t) =>
       t.id === id ? { ...t, completed: !t.completed } : t
     );
     const newlyCompleted = tasks.find((t) => t.id === id)?.completed;
     persistWorkspace({
-      ...workspace,
-      learningStreak: newlyCompleted ? workspace.learningStreak + 1 : workspace.learningStreak,
+      ...latest,
+      learningStreak: newlyCompleted ? latest.learningStreak + 1 : latest.learningStreak,
       learningStudio: {
-        ...workspace.learningStudio,
+        ...latest.learningStudio,
         dailyTasks: tasks,
       },
     });
   };
 
   const toggleScheduleDay = (day: string) => {
-    const schedule = workspace.learningStudio.weeklySchedule.map((s) =>
+    const latest = workspaceRef.current;
+    const schedule = latest.learningStudio.weeklySchedule.map((s) =>
       s.day === day ? { ...s, completed: !s.completed } : s
     );
     persistWorkspace({
-      ...workspace,
+      ...latest,
       learningStudio: {
-        ...workspace.learningStudio,
+        ...latest.learningStudio,
         weeklySchedule: schedule,
       },
     });
   };
 
   const toggleCodingChallenge = () => {
+    const latest = workspaceRef.current;
     persistWorkspace({
-      ...workspace,
+      ...latest,
       learningStudio: {
-        ...workspace.learningStudio,
+        ...latest.learningStudio,
         codingChallenge: {
-          ...workspace.learningStudio.codingChallenge,
-          completed: !workspace.learningStudio.codingChallenge.completed,
+          ...latest.learningStudio.codingChallenge,
+          completed: !latest.learningStudio.codingChallenge.completed,
         },
       },
     });
   };
 
   const togglePracticalExercise = () => {
+    const latest = workspaceRef.current;
     persistWorkspace({
-      ...workspace,
+      ...latest,
       learningStudio: {
-        ...workspace.learningStudio,
+        ...latest.learningStudio,
         practicalExercise: {
-          ...workspace.learningStudio.practicalExercise,
-          completed: !workspace.learningStudio.practicalExercise.completed,
+          ...latest.learningStudio.practicalExercise,
+          completed: !latest.learningStudio.practicalExercise.completed,
         },
       },
     });
   };
 
   const regenerateProjects = async () => {
+    const snapshot = workspaceRef.current;
     const result = await callAiEndpoint<{ projects: ProjectIdea[] }>(
       '/api/ai/projects',
       {
-        targetGoal: workspace.targetGoal,
-        assessment: workspace.assessment,
+        targetGoal: snapshot.targetGoal,
+        assessment: snapshot.assessment,
       },
       'projects'
     );
+    const latest = workspaceRef.current;
     if (result?.projects?.length) {
       persistWorkspace({
-        ...workspace,
+        ...latest,
         projects: result.projects,
         lastAiSyncAt: new Date().toLocaleTimeString(),
       });
+      return;
     }
+
+    const fallbackProjects = buildLocalProjects(latest.targetGoal, latest.assessment);
+    persistWorkspace({
+      ...latest,
+      projects: fallbackProjects,
+      lastAiSyncAt: 'Local Fallback Engine',
+    });
   };
 
   const toggleProjectStep = (projectId: string, stepId: string) => {
-    const nextProjects = workspace.projects.map((p) => {
+    const latest = workspaceRef.current;
+    const nextProjects = latest.projects.map((p) => {
       if (p.id !== projectId) return p;
       const steps = p.steps.map((s) => (s.id === stepId ? { ...s, done: !s.done } : s));
       const doneCount = steps.filter((s) => s.done).length;
@@ -583,14 +725,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
             : 'in_progress';
       return { ...p, steps, status };
     });
-    persistWorkspace({ ...workspace, projects: nextProjects });
+    persistWorkspace({ ...latest, projects: nextProjects });
   };
 
   const updateProjectStatus = (projectId: string, status: ProjectIdea['status']) => {
-    const nextProjects = workspace.projects.map((p) =>
+    const latest = workspaceRef.current;
+    const nextProjects = latest.projects.map((p) =>
       p.id === projectId ? { ...p, status } : p
     );
-    persistWorkspace({ ...workspace, projects: nextProjects });
+    persistWorkspace({ ...latest, projects: nextProjects });
   };
 
   const trackOpportunity = (
@@ -598,50 +741,35 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     status: TrackedOpportunity['status'],
     notes?: string
   ) => {
-    const existing = workspace.trackedOpportunities.find(
+    const latest = workspaceRef.current;
+    const existing = latest.trackedOpportunities.find(
       (t) => t.opportunityId === opportunityId
     );
     const now = new Date().toISOString().slice(0, 10);
     const nextTracked = existing
-      ? workspace.trackedOpportunities.map((t) =>
+      ? latest.trackedOpportunities.map((t) =>
           t.opportunityId === opportunityId
             ? { ...t, status, notes: notes !== undefined ? notes : t.notes, updatedAt: now }
             : t
         )
       : [
-          ...workspace.trackedOpportunities,
+          ...latest.trackedOpportunities,
           { opportunityId, status, notes: notes || '', updatedAt: now },
         ];
-    persistWorkspace({ ...workspace, trackedOpportunities: nextTracked });
+    persistWorkspace({ ...latest, trackedOpportunities: nextTracked });
   };
 
   const untrackOpportunity = (opportunityId: string) => {
+    const latest = workspaceRef.current;
     persistWorkspace({
-      ...workspace,
-      trackedOpportunities: workspace.trackedOpportunities.filter(
+      ...latest,
+      trackedOpportunities: latest.trackedOpportunities.filter(
         (t) => t.opportunityId !== opportunityId
       ),
     });
   };
 
-  const buildStateSummary = () => ({
-    displayName: workspace.assessment.displayName,
-    educationLevel: workspace.assessment.educationLevel,
-    streamOrBranch: workspace.assessment.streamOrBranch,
-    targetGoal: workspace.targetGoal,
-    hoursPerWeek: workspace.assessment.hoursPerWeek,
-    constraints: workspace.assessment.constraints,
-    currentSkills: workspace.assessment.currentSkills,
-    roadmapCompleted: workspace.roadmap.filter((m) => m.status === 'completed').length,
-    roadmapTotal: workspace.roadmap.length,
-    highPrioritySkillGaps: workspace.learningStudio.skillGaps
-      .filter((g) => g.priority === 'High')
-      .map((g) => g.skill),
-    projectsInProgress: workspace.projects
-      .filter((p) => p.status === 'in_progress')
-      .map((p) => p.title),
-    trackedOpportunitiesCount: workspace.trackedOpportunities.length,
-  });
+  const buildStateSummary = () => buildAgentStateSummary(workspaceRef.current);
 
   const toggleTodayAction = (id: string) => {
     const nextActions = workspace.todayActions.map((a) =>
@@ -661,13 +789,21 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       { stateSummary: buildStateSummary() },
       'today'
     );
+    const latest = workspaceRef.current;
     if (result?.todayActions?.length) {
       persistWorkspace({
-        ...workspace,
+        ...latest,
         todayActions: result.todayActions.slice(0, 3),
         lastAiSyncAt: new Date().toLocaleTimeString(),
       });
+      return;
     }
+
+    persistWorkspace({
+      ...latest,
+      todayActions: buildLocalTodayActions(latest),
+      lastAiSyncAt: 'Local Fallback Engine',
+    });
   };
 
   const refreshAgentPlan = async (userPrompt?: string) => {
@@ -676,35 +812,45 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       { stateSummary: buildStateSummary(), userPrompt },
       'agent'
     );
+    const latest = workspaceRef.current;
     if (result?.agentPlan) {
       persistWorkspace({
-        ...workspace,
+        ...latest,
         agentPlan: result.agentPlan,
         lastAiSyncAt: new Date().toLocaleTimeString(),
       });
+      return;
     }
+
+    persistWorkspace({
+      ...latest,
+      agentPlan: buildLocalAgentPlan(latest, userPrompt),
+      lastAiSyncAt: 'Local Fallback Engine',
+    });
   };
 
   const toggleAgentAction = (id: string) => {
-    const nextActions = workspace.agentPlan.weeklyActions.map((a) =>
+    const latest = workspaceRef.current;
+    const nextActions = latest.agentPlan.weeklyActions.map((a) =>
       a.id === id ? { ...a, completed: !a.completed } : a
     );
     persistWorkspace({
-      ...workspace,
+      ...latest,
       agentPlan: {
-        ...workspace.agentPlan,
+        ...latest.agentPlan,
         weeklyActions: nextActions,
       },
     });
   };
 
   const chooseAgentCheckpoint = (option: string) => {
+    const latest = workspaceRef.current;
     persistWorkspace({
-      ...workspace,
+      ...latest,
       agentPlan: {
-        ...workspace.agentPlan,
+        ...latest.agentPlan,
         decisionCheckpoint: {
-          ...workspace.agentPlan.decisionCheckpoint,
+          ...latest.agentPlan.decisionCheckpoint,
           selectedOption: option,
         },
       },
@@ -720,8 +866,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       content: clean,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
-    const withUser = [...workspace.agentChat, userMsg];
-    persistWorkspace({ ...workspace, agentChat: withUser });
+    const initialLatest = workspaceRef.current;
+    persistWorkspace({ ...initialLatest, agentChat: [...initialLatest.agentChat, userMsg] });
 
     if (aiConfigured) {
       const result = await callAiEndpoint<{ reply: string; suggestedNext: string }>(
@@ -730,6 +876,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         'chat'
       );
       if (result?.reply) {
+        const current = workspaceRef.current;
         const aiMsg: AgentChatMessage = {
           id: `msg-a-${Date.now()}`,
           role: 'assistant',
@@ -737,18 +884,21 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           suggestedNext: result.suggestedNext,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         };
-        persistWorkspace({ ...workspace, agentChat: [...withUser, aiMsg] });
+        persistWorkspace({ ...current, agentChat: [...current.agentChat, aiMsg] });
+        return;
       }
-    } else {
-      const fallbackMsg: AgentChatMessage = {
-        id: `msg-a-${Date.now()}`,
-        role: 'assistant',
-        content: `Based on your active goal (${workspace.targetGoal}) and ${workspace.assessment.hoursPerWeek} hrs/week plan, focus on your top uncompleted priority: "${workspace.agentPlan.nextBestAction.title}". You currently have ${workspace.roadmap.filter((m) => m.status === 'completed').length}/${workspace.roadmap.length} roadmap milestones completed.`,
-        suggestedNext: workspace.agentPlan.nextBestAction.title,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-      persistWorkspace({ ...workspace, agentChat: [...withUser, fallbackMsg] });
     }
+
+    const current = workspaceRef.current;
+    const fallback = buildLocalAgentChatReply(current, clean);
+    const fallbackMsg: AgentChatMessage = {
+      id: `msg-a-${Date.now()}`,
+      role: 'assistant',
+      content: fallback.reply,
+      suggestedNext: fallback.suggestedNext,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    persistWorkspace({ ...current, agentChat: [...current.agentChat, fallbackMsg] });
   };
 
   const signInWithGoogle = async () => {

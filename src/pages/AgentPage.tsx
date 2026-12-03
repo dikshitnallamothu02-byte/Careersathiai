@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -10,6 +10,7 @@ import {
   Send,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { computeReadinessMetrics, MODULE_TO_ROUTE } from '../lib/careerUtils';
 
 export function AgentPage() {
   const {
@@ -26,19 +27,11 @@ export function AgentPage() {
   const [chatInput, setChatInput] = useState('');
   const plan = workspace.agentPlan;
 
-  const roadmapDone = workspace.roadmap.filter((m) => m.status === 'completed').length;
-  const projectStepsDone = workspace.projects.reduce(
-    (acc, p) => acc + p.steps.filter((s) => s.done).length,
-    0
-  );
-  const projectStepsTotal = workspace.projects.reduce((acc, p) => acc + p.steps.length, 0);
-
-  const moduleToRoute = {
-    Roadmap: 'roadmap',
-    Learning: 'learning',
-    Projects: 'projects',
-    Opportunities: 'opportunities',
-  } as const;
+  const {
+    completedMilestones: roadmapDone,
+    projectStepsDone,
+    projectStepsTotal,
+  } = useMemo(() => computeReadinessMetrics(workspace), [workspace]);
 
   const handleRefresh = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,10 +72,11 @@ export function AgentPage() {
         <form onSubmit={handleRefresh} className="flex flex-col sm:flex-row gap-3">
           <input
             type="text"
+            aria-label="Update constraints or weekly focus for AI plan recomputation"
             value={promptInput}
             onChange={(e) => setPromptInput(e.target.value)}
             placeholder="Update your constraints or focus (e.g., 'Preparing for SIH next week, adjust tasks')..."
-            className="flex-1 px-3.5 py-2.5 bg-[#070D1D] border border-slate-700 rounded-lg text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+            className="flex-1 px-3.5 py-2.5 bg-[#070D1D] border border-slate-700 rounded-lg text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
           />
           <button
             type="submit"
@@ -118,7 +112,7 @@ export function AgentPage() {
 
         <button
           type="button"
-          onClick={() => setRoute(moduleToRoute[plan.nextBestAction.module])}
+          onClick={() => setRoute(MODULE_TO_ROUTE[plan.nextBestAction.module])}
           className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors whitespace-nowrap shrink-0 self-start md:self-center"
         >
           <span>Execute in {plan.nextBestAction.module}</span>
@@ -137,6 +131,8 @@ export function AgentPage() {
                 <div key={item.id} className="py-4 first:pt-1 last:pb-1 flex items-start gap-3">
                   <button
                     type="button"
+                    role="checkbox"
+                    aria-checked={item.completed}
                     onClick={() => toggleAgentAction(item.id)}
                     aria-label={`Toggle ${item.action}`}
                     className={`mt-0.5 w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-colors ${
@@ -145,7 +141,7 @@ export function AgentPage() {
                         : 'bg-[#070D1D] border-slate-600 hover:border-blue-400'
                     }`}
                   >
-                    {item.completed && <CheckCircle2 className="w-3.5 h-3.5" />}
+                    {item.completed && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />}
                   </button>
                   <div className="space-y-1 flex-1">
                     <div className="flex items-center justify-between gap-2 text-xs">
@@ -154,7 +150,7 @@ export function AgentPage() {
                         <span aria-hidden="true">·</span>
                         <button
                           type="button"
-                          onClick={() => setRoute(moduleToRoute[item.module])}
+                          onClick={() => setRoute(MODULE_TO_ROUTE[item.module])}
                           className="text-slate-300 hover:text-white underline-offset-2 hover:underline"
                         >
                           {item.module}
@@ -163,7 +159,7 @@ export function AgentPage() {
                     </div>
                     <p
                       className={`text-sm font-medium ${
-                        item.completed ? 'line-through text-slate-500' : 'text-white'
+                        item.completed ? 'line-through text-slate-400' : 'text-white'
                       }`}
                     >
                       {item.action}
@@ -187,7 +183,12 @@ export function AgentPage() {
               <span className="text-xs text-slate-400">Uses live profile & progress</span>
             </div>
 
-            <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+            <div
+              role="log"
+              aria-live="polite"
+              aria-label="Career agent conversation"
+              className="space-y-3 max-h-72 overflow-y-auto pr-1"
+            >
               {workspace.agentChat.map((msg) => (
                 <div
                   key={msg.id}
@@ -214,10 +215,11 @@ export function AgentPage() {
             <form onSubmit={handleChatSend} className="flex gap-2 pt-2 border-t border-slate-800/80">
               <input
                 type="text"
+                aria-label="Ask your career agent a question"
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 placeholder="Ask about streams, next skills, project readiness, or internships..."
-                className="flex-1 px-3.5 py-2.5 bg-[#070D1D] border border-slate-700 rounded-lg text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+                className="flex-1 px-3.5 py-2.5 bg-[#070D1D] border border-slate-700 rounded-lg text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
               />
               <button
                 type="submit"
@@ -270,6 +272,7 @@ export function AgentPage() {
                   <button
                     key={opt}
                     type="button"
+                    aria-pressed={chosen}
                     onClick={() => chooseAgentCheckpoint(opt)}
                     className={`w-full text-left p-3 text-xs sm:text-sm rounded-lg border transition-colors ${
                       chosen

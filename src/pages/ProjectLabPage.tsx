@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { CheckCircle2, FolderGit2, GitBranch, Loader2, RefreshCw } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { ProjectIdea } from '../types/career';
@@ -14,10 +14,13 @@ export function ProjectLabPage() {
 
   const [levelFilter, setLevelFilter] = useState<'All' | ProjectIdea['level']>('All');
 
-  const filtered =
-    levelFilter === 'All'
-      ? workspace.projects
-      : workspace.projects.filter((p) => p.level === levelFilter);
+  const filtered = useMemo(
+    () =>
+      levelFilter === 'All'
+        ? workspace.projects
+        : workspace.projects.filter((p) => p.level === levelFilter),
+    [workspace.projects, levelFilter]
+  );
 
   return (
     <div className="space-y-6">
@@ -47,11 +50,17 @@ export function ProjectLabPage() {
       </section>
 
       {/* Level Filter */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#0D1528] border border-slate-800/80 rounded-lg w-fit">
+      <div
+        role="tablist"
+        aria-label="Filter projects by difficulty level"
+        className="flex flex-wrap items-center gap-1.5 p-1 bg-[#0D1528] border border-slate-800/80 rounded-lg w-fit"
+      >
         {(['All', 'Beginner', 'Intermediate', 'Advanced'] as const).map((lvl) => (
           <button
             key={lvl}
             type="button"
+            role="tab"
+            aria-selected={levelFilter === lvl}
             onClick={() => setLevelFilter(lvl)}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               levelFilter === lvl ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
@@ -144,6 +153,8 @@ export function ProjectLabPage() {
                           <button
                             key={step.id}
                             type="button"
+                            role="checkbox"
+                            aria-checked={step.done}
                             onClick={() => toggleProjectStep(project.id, step.id)}
                             className="w-full flex items-start gap-2.5 text-left py-1.5 group"
                           >
@@ -154,11 +165,11 @@ export function ProjectLabPage() {
                                   : 'bg-[#070D1D] border-slate-600 group-hover:border-blue-400'
                               }`}
                             >
-                              {step.done && <CheckCircle2 className="w-3 h-3" />}
+                              {step.done && <CheckCircle2 className="w-3 h-3" aria-hidden="true" />}
                             </span>
                             <span
                               className={`text-sm ${
-                                step.done ? 'line-through text-slate-500' : 'text-slate-200'
+                                step.done ? 'line-through text-slate-400' : 'text-slate-200'
                               }`}
                             >
                               {step.title}

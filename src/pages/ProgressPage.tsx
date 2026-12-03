@@ -1,51 +1,23 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { BarChart3, CheckCircle2, FolderGit2, Map } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { computeReadinessMetrics } from '../lib/careerUtils';
 
 export function ProgressPage() {
   const { workspace, setRoute } = useWorkspace();
 
-  const roadmapDone = workspace.roadmap.filter((m) => m.status === 'completed').length;
-  const roadmapTotal = workspace.roadmap.length || 1;
-  const roadmapPct = Math.round((roadmapDone / roadmapTotal) * 100);
-
-  const projectStepsDone = workspace.projects.reduce(
-    (acc, p) => acc + p.steps.filter((s) => s.done).length,
-    0
-  );
-  const projectStepsTotal =
-    workspace.projects.reduce((acc, p) => acc + p.steps.length, 0) || 1;
-  const projectPct = Math.round((projectStepsDone / projectStepsTotal) * 100);
-
-  const dailyDone = workspace.learningStudio.dailyTasks.filter((t) => t.completed).length;
-  const dailyTotal = workspace.learningStudio.dailyTasks.length || 1;
-  const dailyPct = Math.round((dailyDone / dailyTotal) * 100);
-
-  const avgSkillReadiness = workspace.learningStudio.skillGaps.length
-    ? Math.round(
-        workspace.learningStudio.skillGaps.reduce(
-          (acc, g) => acc + Math.min(100, (g.currentLevel / Math.max(1, g.targetLevel)) * 100),
-          0
-        ) / workspace.learningStudio.skillGaps.length
-      )
-    : 0;
-
-  const overallReadiness = Math.round(
-    (roadmapPct + projectPct + avgSkillReadiness + dailyPct) / 4
-  );
-
-  const phaseBreakdown = (
-    ['Immediate (0–3 Months)', 'Short-Term (3–9 Months)', 'Long-Term (9–24 Months)'] as const
-  ).map((phase) => {
-    const items = workspace.roadmap.filter((m) => m.phase === phase);
-    const done = items.filter((m) => m.status === 'completed').length;
-    return {
-      phase,
-      done,
-      total: items.length,
-      pct: items.length ? Math.round((done / items.length) * 100) : 0,
-    };
-  });
+  const {
+    roadmapPct,
+    projectStepsDone,
+    projectStepsTotal,
+    projectPct,
+    dailyDone,
+    dailyTotal,
+    dailyPct,
+    avgSkillReadiness,
+    overallReadiness,
+    phaseBreakdown,
+  } = useMemo(() => computeReadinessMetrics(workspace), [workspace]);
 
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
@@ -80,8 +52,15 @@ export function ProgressPage() {
       {/* Overall Ring + 3 Sub-Scores */}
       <div className="grid lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 bg-[#0D1528] border border-slate-800/80 rounded-xl p-6 flex flex-col items-center justify-center text-center space-y-4">
-          <div className="relative w-36 h-36 flex items-center justify-center">
-            <svg className="w-36 h-36 -rotate-90" viewBox="0 0 128 128">
+          <div
+            role="progressbar"
+            aria-label="Overall career readiness"
+            aria-valuenow={overallReadiness}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="relative w-36 h-36 flex items-center justify-center"
+          >
+            <svg className="w-36 h-36 -rotate-90" viewBox="0 0 128 128" aria-hidden="true">
               <circle
                 cx="64"
                 cy="64"
@@ -133,7 +112,14 @@ export function ProgressPage() {
                     {item.done}/{item.total} ({item.pct}%)
                   </span>
                 </div>
-                <div className="h-2.5 bg-[#070D1D] rounded-full overflow-hidden border border-slate-800">
+                <div
+                  role="progressbar"
+                  aria-label={`${item.phase} completion`}
+                  aria-valuenow={item.pct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  className="h-2.5 bg-[#070D1D] rounded-full overflow-hidden border border-slate-800"
+                >
                   <div
                     className="h-full bg-gradient-to-r from-blue-500 to-violet-400 transition-all duration-300"
                     style={{ width: `${item.pct}%` }}
