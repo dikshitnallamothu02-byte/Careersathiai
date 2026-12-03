@@ -1,0 +1,89 @@
+{
+  "entities": {
+    "StudentWorkspace": {
+      "title": "StudentWorkspace",
+      "description": "Private Career OS workspace state for an authenticated student, containing educational background, assessment preferences, AI career discovery results, roadmap milestones, learning studio state, project lab progress, tracked opportunities, and weekly agent plan.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student owning this workspace.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student display name or chosen moniker.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "educationLevel": {
+          "type": "string",
+          "description": "Current Indian academic stage.",
+          "enum": [
+            "Class 10",
+            "Class 12 / Intermediate",
+            "Diploma",
+            "College - B.Tech / BE",
+            "College - Degree / Other",
+            "Fresher / Job Seeker"
+          ],
+          "maxLength": 64
+        },
+        "streamOrBranch": {
+          "type": "string",
+          "description": "Current stream, board, or engineering branch.",
+          "maxLength": 120
+        },
+        "targetGoal": {
+          "type": "string",
+          "description": "Primary career direction or role selected by the student.",
+          "maxLength": 160
+        },
+        "learningStreak": {
+          "type": "number",
+          "description": "Current active learning streak in days."
+        },
+        "onboardingComplete": {
+          "type": "boolean",
+          "description": "Whether the student has completed the interactive onboarding assessment."
+        },
+        "stateJson": {
+          "type": "object",
+          "description": "Structured workspace payload containing assessment, careerRecommendations, roadmap, learningStudio, projects, trackedOpportunities, and agentPlan."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "educationLevel",
+        "streamOrBranch",
+        "targetGoal",
+        "learningStreak",
+        "onboardingComplete",
+        "stateJson",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/StudentWorkspace"
+      },
+      "description": "Single-owner student workspace document storing Career OS progress and preferences without sensitive PII."
+    }
+  }
+}

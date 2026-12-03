@@ -1,0 +1,6 @@
+{
+  "name": "CareerSaathi AI",
+  "description": "Your Personal AI Career Companion — From Career Confusion to Career Success. Personalized Career OS for Indian Class 10, Class 12, Diploma, B.Tech, and fresher students.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
